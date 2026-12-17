@@ -21,10 +21,10 @@ naming the one that is missing.
 ### Read-only — 53 tools, nothing can be changed or sent
 
 ```
-Calendars.Read,Calendars.Read.Shared,Calendars.ReadBasic,Channel.ReadBasic.All,ChannelMessage.Read.All,Chat.Read,Contacts.Read,Files.Read,Files.Read.All,Group.Read.All,GroupMember.Read.All,Mail.Read,Notes.Read,OnlineMeetingArtifact.Read.All,OnlineMeetingTranscript.Read.All,OnlineMeetings.Read,People.Read,Sites.Read.All,Tasks.Read,Team.ReadBasic.All,User.Read,User.Read.All
+Calendars.Read,Calendars.Read.Shared,Calendars.ReadBasic,Channel.ReadBasic.All,ChannelMessage.Read.All,Chat.Read,Contacts.Read,Files.Read,Files.Read.All,Group.Read.All,GroupMember.Read.All,Mail.Read,Notes.Read,OnlineMeetingArtifact.Read.All,OnlineMeetingRecording.Read.All,OnlineMeetingTranscript.Read.All,OnlineMeetings.Read,People.Read,Sites.Read.All,Tasks.Read,Team.ReadBasic.All,User.Read,User.Read.All
 ```
 
-### Adding write access — 23 further tools
+### Adding write access — 24 further tools
 
 Append these to the read set. They let an agent send mail, book meetings, post to Teams and change
 files **as the user**, so grant them deliberately.
@@ -65,26 +65,26 @@ carries only what was originally granted.
 | `directory_search_groups` | `Group.Read.All` | Find Entra ID groups by name or keyword. |
 | `directory_search_users` | `User.Read.All` | Search every user account in the Entra ID tenant directory by display name, email or UPN. |
 | **files** | | |
-| `files_get_content` | `Files.Read.All` | Read the text content of a file in OneDrive or SharePoint, given a drive id and item id from files_search or files_list_recent. |
+| `files_get_content` | `Files.Read.All` | Read the text of a OneDrive/SharePoint file by drive_id + id (from files_resolve_url, files_list_folder or files_search). |
 | `files_get_group_drive` | `Files.Read.All`, `Group.Read.All` | Get the document library backing a Microsoft 365 group or Teams team, given a group id from directory_search_groups. |
+| `files_list_folder` | `Files.Read.All` | List the files and subfolders of a OneDrive/SharePoint folder, folders first, with id, type, size, last modified date and author. |
 | `files_list_recent` | `Files.Read` | List files the signed-in user has recently opened or edited, most recent first. |
 | `files_list_shared_with_me` | `Files.Read.All` | List files other people have shared directly with the signed-in user, with the owner and web URL for each. |
 | `files_list_trending` | `Files.Read.All` | List documents currently trending around the signed-in user — files their colleagues are actively working on, ranked by Microsoft 365 activity signals rather than by the user's own history. |
-| `files_search` | `Files.Read.All` | Search the signed-in user's OneDrive and the SharePoint sites they can reach, by filename or content keyword. |
+| `files_resolve_url` | `Files.Read.All`, `Sites.Read.All` | Open a SharePoint, OneDrive or Loop link pasted by the user and return the exact item it points to (id, drive_id, type, name, url). |
+| `files_search` | `Files.Read.All`, `Sites.Read.All` | Search files AND folders across everything the signed-in user can open: their OneDrive, SharePoint sites and Teams files (Microsoft Search, security-trimmed). |
 | **mail** | | |
-| `mail_get_thread` | `Mail.Read` | Read every message in one email conversation, oldest first, given a conversation id from any of the mail listing tools. |
+| `mail_get_thread` | `Mail.Read` | Read every message of one email conversation, oldest first, given the conversation_id returned by mail_search / mail_list_recent / mail_list_flagged. |
 | `mail_list_attachments` | `Mail.Read` | List the file attachments on one email — name, content type and size in bytes. |
 | `mail_list_flagged` | `Mail.Read` | List emails the signed-in user has flagged for follow-up, newest first. |
 | `mail_list_recent` | `Mail.Read` | List the signed-in user's most recent emails from the last N days, newest first. |
-| `mail_search` | `Mail.Read` | Search the signed-in user's mailbox by keyword, subject or sender name. |
+| `mail_search` | `Mail.Read` | Search the signed-in user's mailbox by keyword, subject or sender name; KQL works too (from:, subject:, received>=2026-12-01 AND received<2026-12-02). |
 | **meetings** | | |
 | `meetings_get_attendance_report` | `OnlineMeetingArtifact.Read.All` | Get who actually attended a Teams meeting, with join and leave times and total duration per person, given an online meeting id. |
-| `meetings_get_from_join_url` | `OnlineMeetings.Read` | Resolve a Teams join URL to its online meeting record, returning the online meeting id, subject and start time. |
-| `meetings_get_transcript` | `OnlineMeetingTranscript.Read.All` | Get the spoken transcript of a Teams meeting as time-stamped speaker turns. |
-| `meetings_get_transcript_by_event` | `OnlineMeetingTranscript.Read.All` | Get a meeting transcript starting from a calendar event id, resolving the event to its join URL and then the online meeting. |
+| `meetings_get_recording` | `Calendars.Read`, `OnlineMeetings.Read`, `OnlineMeetingRecording.Read.All`, `Files.Read.All` | Get the video of a Teams meeting recording or of any video file in OneDrive/SharePoint: its Stream link, duration, a poster image and, for each timestamp in `at` (up to 20), a frame of the video at that moment plus a Stream link that starts there. |
+| `meetings_get_transcript` | `Calendars.Read`, `OnlineMeetings.Read`, `OnlineMeetingTranscript.Read.All` | Read the Teams transcript of one meeting as compact speaker turns '[mm:ss] Name : text' (elapsed time since the transcription started), with subject, local date, organiser and each speaker's share of the talk. |
 | `meetings_list_past` | `Calendars.Read` | List the signed-in user's meetings from the last N days, most recent first, optionally restricted to online ones. |
-| `meetings_list_transcripts` | `OnlineMeetingTranscript.Read.All` | List the transcripts available for one online meeting, given an online meeting id from meetings_get_from_join_url. |
-| `meetings_list_with_transcripts` | `Calendars.Read`, `OnlineMeetingTranscript.Read.All` | List recent meetings and flag which ones actually have a transcript, checking each concurrently. |
+| `meetings_list_with_transcripts` | `Calendars.Read`, `OnlineMeetings.Read`, `OnlineMeetingTranscript.Read.All` | List the signed-in user's Teams meetings (organised or attended) in a date range, most recent first, and tell for each whether a Teams transcript exists. |
 | **notes** | | |
 | `notes_get_page_content` | `Notes.Read` | Read the contents of one OneNote page, given a page id from notes_list_pages. |
 | `notes_list_notebooks` | `Notes.Read` | List the signed-in user's OneNote notebooks, with id, name, last-modified date and web URL. |
@@ -126,6 +126,7 @@ Reachable only when the caller supplies write scope, and never when `GRAPH_MCP_R
 | **mail** | | |
 | `mail_forward` | `Mail.Send` | Forward an email to other people, with an optional note above it. |
 | `mail_mark_read` | `Mail.ReadWrite` | Mark an email as read or unread. |
+| `mail_move` | `Mail.ReadWrite` | Move one or several emails (1-20 message ids from mail_search / mail_list_recent / mail_get_thread) to another Outlook folder of the signed-in user's mailbox. |
 | `mail_propose` | `Calendars.Read` | Draft an email about a meeting for the user to review and send themselves — it does NOT send anything. |
 | `mail_reply` | `Mail.Send` | Reply to an email, sending only to its original sender. |
 | `mail_reply_all` | `Mail.Send` | Reply to an email, sending to the sender and everyone else on the thread. |

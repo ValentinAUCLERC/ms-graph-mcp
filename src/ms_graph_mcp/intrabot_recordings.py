@@ -811,7 +811,8 @@ HOW_TO_USE_FRAMES = (
         "final images to cite in the guide. Images come back as artifact references; frames are "
         "also shown to the model when the client allows it. Frames need download rights on the "
         "file (the organiser, for a meeting recording); otherwise you get the poster and links "
-        "only. Call it after reading the transcript."
+        "only. Call it after reading the transcript. "
+        "Requires Calendars.Read, OnlineMeetings.Read, OnlineMeetingRecording.Read.All and Files.Read.All."
     ),
     annotations=READ_ONLY,
 )

@@ -618,7 +618,8 @@ def _people(event: dict) -> tuple[str, list[str]]:
         "recent first, and tell for each whether a Teams transcript exists. Optional filter on "
         "words of the subject. Returns event_id, subject, local start/end (Europe/Paris), "
         "organiser, attendee count and transcript status. Use it to find the meeting to "
-        "summarise, then call meetings_get_transcript with its event_id."
+        "summarise, then call meetings_get_transcript with its event_id. "
+        "Requires Calendars.Read, OnlineMeetings.Read and OnlineMeetingTranscript.Read.All."
     ),
     annotations=READ_ONLY,
     aliases=("get_meetings_with_transcripts",),
@@ -756,7 +757,8 @@ class GetTranscriptInput(BaseModel):
         "meetings_list_with_transcripts (or a Teams join URL, or a Teams recap link "
         "'/l/meetingrecap?…' pasted by the user). Long meetings come in pages: "
         "while next_offset is set, call again with the same arguments and offset=next_offset, "
-        "and read every page before summarising."
+        "and read every page before summarising. "
+        "Requires Calendars.Read, OnlineMeetings.Read and OnlineMeetingTranscript.Read.All."
     ),
     annotations=READ_ONLY,
     aliases=("get_meeting_transcript",),

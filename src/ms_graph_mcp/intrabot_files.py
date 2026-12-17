@@ -215,7 +215,8 @@ async def _search(token: str, query: str, size: int) -> list[dict]:
         "Returns id, drive_id, type (file/folder/unknown), name, url, folder_path and an excerpt. "
         "An exact file name such as 'Positionnement_EventSoft.txt' is matched by name. If the "
         "user pasted a SharePoint/OneDrive/Loop link, call files_resolve_url instead of "
-        "searching. Then use files_list_folder for a folder or files_get_content for a file."
+        "searching. Then use files_list_folder for a folder or files_get_content for a file. "
+        "Requires Files.Read.All and Sites.Read.All."
     ),
     annotations=READ_ONLY,
     aliases=("search_files",),
@@ -352,7 +353,8 @@ async def _resolve_by_path(token: str, host: str, server_path: str) -> dict:
         "it points to (id, drive_id, type, name, url). For a folder (e.g. a library view "
         ".../Forms/AllItems.aspx?id=...), also lists its content, folders first. Always use "
         "this first when the user gives a link, instead of searching by name. Next: "
-        "files_get_content(drive_id, id) to read a file, files_list_folder to open a subfolder."
+        "files_get_content(drive_id, id) to read a file, files_list_folder to open a subfolder. "
+        "Requires Files.Read.All and Sites.Read.All."
     ),
     annotations=READ_ONLY,
 )
@@ -448,7 +450,8 @@ class ListFolderInput(BaseModel):
     description=(
         "List the files and subfolders of a OneDrive/SharePoint folder, folders first, with "
         "id, type, size, last modified date and author. Use the drive_id and id returned by "
-        "files_resolve_url or files_search. Read a file with files_get_content."
+        "files_resolve_url or files_search. Read a file with files_get_content. "
+        "Requires Files.Read.All."
     ),
     annotations=READ_ONLY,
 )
@@ -563,7 +566,8 @@ def _decode_text(data: bytes) -> str:
         "files_list_folder or files_search). Supports text files (txt, md, csv, json…) and Word, "
         "PowerPoint and Excel (docx, pptx, xlsx). Long files are returned in chunks: when "
         "'truncated' is true, call again with offset=next_offset to read the rest before "
-        "summarising the whole document. PDF and Loop pages are not extracted."
+        "summarising the whole document. PDF and Loop pages are not extracted. "
+        "Requires Files.Read.All."
     ),
     annotations=READ_ONLY,
     aliases=("get_file_content",),

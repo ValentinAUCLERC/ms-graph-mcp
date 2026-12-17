@@ -11,7 +11,7 @@ Graph from consideration:
 2. **v1.0 only.** `/beta` endpoints are excluded. Microsoft does not support them in production and
    changes them without notice.
 
-Current surface: **85 tools** — 53 read, 23 write, 9 internal.
+Current surface: **89 tools** — 53 read, 24 write, 9 internal.
 
 The 9 internal tools are not part of the agent surface; they are reachable only by a shared-secret
 machine principal. The number that matters to an agent is **76**.
