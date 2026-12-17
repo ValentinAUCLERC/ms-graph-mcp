@@ -43,6 +43,10 @@ dependencies = [
     "msal>=1.28.0",
     # NB: the Graph client is raw httpx by design — msgraph-sdk and azure-identity are
     # intentionally NOT dependencies.
+    # Fork : vignettes des enregistrements Teams (intrabot_recordings.py). PyAV lit le
+    # MP4 par plages HTTP sans le télécharger, Pillow redimensionne et encode en JPEG.
+    "av>=19.0.2,<20",
+    "pillow>=13.0.0,<14",
 ]
 
 [project.urls]
@@ -86,3 +90,6 @@ testpaths = ["tests"]
 # importlib mode keeps same-named test modules in different directories distinct
 # (tests/test_config.py vs tests/entra/test_config.py) without needing __init__.py.
 addopts = "--import-mode=importlib"
+# Fork : les tests test_intrabot_* importent leurs voisins (ui_fixtures, FakeMailbox de
+# test_intrabot_mail_search), ce que le mode importlib ne permet pas sans ce chemin.
+pythonpath = ["tests"]
