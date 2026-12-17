@@ -8,6 +8,31 @@ change between minor versions; breaking changes are called out explicitly.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-17
+
+### Fixed
+
+- `chat_search_messages` renvoyait texte, auteur et lien vides : un hit `/search/query` n'a ni
+  `body`, ni `from.user`, ni `webUrl`. Lit maintenant l'extrait `summary` (sans les `<c0>`),
+  `from.emailAddress` et `webLink`, et dit où est le message : `chat_id`, ou `team_id` +
+  `channel_id`. Un hit sans extrait est relu en entier (10 au plus).
+- `chat_list_channel_messages` plantait (`'NoneType' object has no attribute 'get'`) sur les posts
+  de bots (Sentry, Workflows), dont `from.user` est null. Auteur pris dans `from.application`,
+  texte lu dans la carte adaptative, `$select` retiré (il supprimait les cartes), événements
+  système et messages supprimés écartés.
+- `chat_list_messages` : mêmes bots et cartes ; les événements système que Graph renvoie en
+  `unknownFutureValue` (corps `<systemEventMessage/>`, sans auteur) ne passent plus pour des
+  messages.
+- Le 403 de la recherche annonçait `Chat.Read` en dur : il nomme `Chat.Read` et
+  `ChannelMessage.Read.All`. `chat_list_teams` et `chat_list_channels` renvoient une erreur
+  structurée au lieu de lever. Pour un 403, le message de Graph est relayé.
+
+### Changed
+
+- Les corps de messages Teams sont rendus en texte (mentions, emoji, liens, images, listes, pièces
+  jointes) au lieu du HTML brut : 1,5 à 8 fois moins de caractères sur les chats testés, sans mot
+  perdu.
+
 ## [0.3.1] - 2026-12-17
 
 Première version du fork [ValentinAUCLERC/ms-graph-mcp](https://github.com/ValentinAUCLERC/ms-graph-mcp).
@@ -272,7 +297,8 @@ Initial extraction from the agent platform this server was built for.
   `Retry-After`, and a host allowlist on caller-supplied URLs.
 - Meeting transcript and attendance-report retrieval.
 
-[Unreleased]: https://github.com/ValentinAUCLERC/ms-graph-mcp/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/ValentinAUCLERC/ms-graph-mcp/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/ValentinAUCLERC/ms-graph-mcp/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/ValentinAUCLERC/ms-graph-mcp/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/nitin27may/ms-graph-mcp/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/nitin27may/ms-graph-mcp/compare/v0.1.0...v0.2.0

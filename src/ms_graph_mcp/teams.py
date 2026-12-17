@@ -218,11 +218,16 @@ def message_text(m: dict, limit: int = MAX_MESSAGE_CHARS) -> str:
 
 
 def is_readable_message(m: dict) -> bool:
-    """Real messages only: no system events (joins, renames), no deleted messages."""
+    """Real messages only: no system events (joins, calls, renames), no deleted messages."""
     if m.get("deletedDateTime"):
         return False
     kind = m.get("messageType")
-    return kind in (None, "message")
+    if kind in (None, "message"):
+        return True
+    # Without the Prefer: include-unknown-enum-members header, Graph reports
+    # systemEventMessage as « unknownFutureValue » (evolvable enum). Seen on real chats:
+    # body « <systemEventMessage/> », no sender. Keep one only if it carries text.
+    return kind == "unknownFutureValue" and bool(message_text(m))
 
 
 def _clean_summary(summary: str) -> str:

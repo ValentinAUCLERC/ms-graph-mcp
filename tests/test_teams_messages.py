@@ -367,6 +367,22 @@ async def test_chat_bot_message_gets_author_and_card_text():
     assert msg["body"] == "Formulaire reçu"
 
 
+async def test_chat_system_event_reported_as_unknown_future_value_is_dropped():
+    # Forme réelle (8 messages sur 20 d'un chat de réunion) : messageType
+    # « unknownFutureValue », corps <systemEventMessage/>, from null.
+    system = _user_post(
+        id="sys",
+        messageType="unknownFutureValue",
+        body={"contentType": "html", "content": "<systemEventMessage/>"},
+        **{"from": None},
+    )
+    texty = _user_post(id="future", messageType="unknownFutureValue")
+    payload = {"value": [system, texty]}
+    with patch("ms_graph_mcp.chats.graph_get", new=AsyncMock(return_value=payload)):
+        result = await chat_list_messages(ChatMessagesInput(chat_id=CHAT_ID), _CTX)
+    assert [m["id"] for m in result] == ["future"]
+
+
 async def test_chat_system_event_with_html_body_is_dropped():
     system = _user_post(
         messageType="systemEventMessage",
