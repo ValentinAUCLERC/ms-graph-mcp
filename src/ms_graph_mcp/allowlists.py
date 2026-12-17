@@ -30,6 +30,7 @@ WRITE_TOOL_NAMES: tuple[str, ...] = (
     "mail_reply_all",
     "mail_forward",
     "mail_mark_read",
+    "mail_move",  # patched: intrabot mail tools
     "chat_send_message",
     "notes_create_page",
     "people_create_contact",
