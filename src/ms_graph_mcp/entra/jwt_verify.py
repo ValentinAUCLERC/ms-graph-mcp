@@ -127,6 +127,51 @@ def _decode_with_jwks(token: str, cfg: AuthConfig, jwks_url: str) -> dict:
         },
     )
 
+def _intrabot_graph_probe_validate_enabled() -> bool:
+    """Entra Graph tokens may fail PyJWT+JWKS while Graph API accepts them (# patched: intrabot graph /me fallback)."""
+    import os
+
+    raw = os.environ.get("GRAPH_MCP_GRAPH_PROBE_VALIDATE", "true").strip().lower()
+    return raw not in {"0", "false", "no", "off"}
+
+
+def _validate_graph_access_token_via_me(token: str, cfg: AuthConfig) -> dict:
+    import httpx
+
+    from ms_graph_mcp.config import get_config as get_mcp_config
+
+    audiences = cfg.audience_list
+    payload = jwt.decode(
+        token,
+        options={
+            "verify_signature": False,
+            "verify_exp": True,
+            "verify_aud": bool(audiences),
+            "verify_iss": False,
+        },
+        audience=(audiences or None),
+        leeway=cfg.clock_skew_seconds,
+    )
+    issuers = cfg.effective_issuers
+    if issuers and payload.get("iss", "") not in issuers:
+        raise InvalidTokenError("issuer not recognized for the configured tenant")
+
+    verify_tls = not get_mcp_config().disable_ssl_verify
+    try:
+        with httpx.Client(timeout=12.0, verify=verify_tls) as client:
+            response = client.get(
+                "https://graph.microsoft.com/v1.0/me",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+    except Exception as exc:
+        raise InvalidTokenError(f"graph probe transport error: {exc}") from exc
+
+    if response.status_code != 200:
+        raise InvalidTokenError(
+            f"graph rejected token (HTTP {response.status_code})",
+        )
+    return payload
+
 def _decode_verified(token: str, cfg: AuthConfig) -> dict:
     issuers = cfg.effective_issuers
     if not issuers:
@@ -153,8 +198,19 @@ def _decode_verified(token: str, cfg: AuthConfig) -> dict:
             continue
 
     if payload is None:
-        detail = "; ".join(jwks_errors) if jwks_errors else "no JWKS URLs configured"
-        raise InvalidTokenError(f"token verification failed: {detail}")
+        if _intrabot_graph_probe_validate_enabled():
+            try:
+                payload = _validate_graph_access_token_via_me(token, cfg)
+            except InvalidTokenError:
+                raise
+            except Exception as exc:
+                detail = "; ".join(jwks_errors) if jwks_errors else "no JWKS URLs configured"
+                raise InvalidTokenError(
+                    f"token verification failed: {detail}; graph fallback: {exc}",
+                ) from exc
+        else:
+            detail = "; ".join(jwks_errors) if jwks_errors else "no JWKS URLs configured"
+            raise InvalidTokenError(f"token verification failed: {detail}")
 
     if payload.get("iss", "") not in issuers:
         raise InvalidTokenError("issuer not recognized for the configured tenant")
