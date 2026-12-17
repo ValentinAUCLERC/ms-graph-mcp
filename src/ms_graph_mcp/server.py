@@ -291,7 +291,7 @@ def _success_result(result: object) -> types.CallToolResult:
     """
     is_error = isinstance(result, dict) and "error" in result
     return types.CallToolResult(
-        content=[types.TextContent(type="text", text=json.dumps(result, default=str))],
+        content=[types.TextContent(type="text", text=json.dumps(result, default=str, ensure_ascii=False))],  # patched: intrabot files tools
         isError=is_error,
     )
 

@@ -82,6 +82,8 @@ READ_TOOL_NAMES: tuple[str, ...] = (
     "files_list_recent",
     "files_get_content",
     "files_list_shared_with_me",
+    "files_resolve_url",  # patched: intrabot files tools
+    "files_list_folder",
     # search
     "search_query",
     # people
