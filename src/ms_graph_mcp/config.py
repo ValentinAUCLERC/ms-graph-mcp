@@ -251,7 +251,9 @@ class GraphMcpConfig(BaseSettings):
         return AuthConfig(
             jwt_verify=self.jwt_verify,
             tenant_id=self.tenant_id,
-            audience=GRAPH_AUDIENCE,
+            client_id=self.client_id,
+            jwks_url=f"https://login.microsoftonline.com/{self.tenant_id}/discovery/keys",
+            audience=f"{GRAPH_AUDIENCE},00000003-0000-0000-c000-000000000000",  # patched: Entra v1 GUID aud
             # Restrict to OBO tokens minted by our app (empty client_id → no azp
             # gate, e.g. an unconfigured standalone server).
             allowed_azp=self.client_id,
