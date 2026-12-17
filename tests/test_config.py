@@ -88,7 +88,8 @@ def test_interim_auth_config_validates_graph_audience_and_azp():
     # Default (mcp_does_obo off): accept the agent's OBO'd Graph token.
     cfg = GraphMcpConfig(_env_file=None, client_id="our-app")
     ac = cfg.to_auth_config()
-    assert ac.audience == GRAPH_AUDIENCE
+    # Fork : un jeton Graph Entra v1 porte l'aud GUID de Graph, accepté en plus de l'URL.
+    assert ac.audience == f"{GRAPH_AUDIENCE},00000003-0000-0000-c000-000000000000"
     assert ac.allowed_azp == "our-app"
 
 

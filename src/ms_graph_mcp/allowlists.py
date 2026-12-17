@@ -30,6 +30,7 @@ WRITE_TOOL_NAMES: tuple[str, ...] = (
     "mail_reply_all",
     "mail_forward",
     "mail_mark_read",
+    "mail_move",  # fork
     "chat_send_message",
     "notes_create_page",
     "people_create_contact",
@@ -69,12 +70,10 @@ READ_TOOL_NAMES: tuple[str, ...] = (
     "mail_list_flagged",
     "mail_get_thread",
     # meetings
-    "meetings_get_transcript",
+    "meetings_get_transcript",  # fork: 3 outils plomberie retirés, + meetings_get_recording
     "meetings_list_past",
-    "meetings_get_from_join_url",
-    "meetings_list_transcripts",
     "meetings_list_with_transcripts",
-    "meetings_get_transcript_by_event",
+    "meetings_get_recording",
     "meetings_get_attendance_report",
     # files
     "files_search",
@@ -82,6 +81,8 @@ READ_TOOL_NAMES: tuple[str, ...] = (
     "files_list_recent",
     "files_get_content",
     "files_list_shared_with_me",
+    "files_resolve_url",  # fork
+    "files_list_folder",
     # search
     "search_query",
     # people

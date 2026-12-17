@@ -289,9 +289,25 @@ def _success_result(result: object) -> types.CallToolResult:
     itself. Surface those as ``isError`` too — otherwise the client has no signal
     that the call failed and the correction never happens.
     """
+    images = (
+        result.pop("_images", None) if isinstance(result, dict) else None
+    )  # fork: _images -> blocs image MCP
     is_error = isinstance(result, dict) and "error" in result
     return types.CallToolResult(
-        content=[types.TextContent(type="text", text=json.dumps(result, default=str))],
+        content=[
+            types.TextContent(type="text", text=json.dumps(result, default=str, ensure_ascii=False))
+        ]  # fork: ensure_ascii=False
+        + [
+            types.ImageContent(
+                type="image",
+                data=i["data"],
+                mimeType=i["mimeType"],
+                annotations=types.Annotations(audience=aud)
+                if (aud := [a for a in i.get("audience") or [] if a in ("user", "assistant")])
+                else None,
+            )
+            for i in (images or [])
+        ],
         isError=is_error,
     )
 

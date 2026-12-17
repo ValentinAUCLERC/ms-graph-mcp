@@ -42,7 +42,25 @@ _GRAPH_DOMAINS = (
     "ms_graph_mcp.people",
     "ms_graph_mcp.tasks",
     "ms_graph_mcp.teams",
+    # Fork : modules ajoutés, soumis au même contrat.
+    "ms_graph_mcp.intrabot_files",
+    "ms_graph_mcp.intrabot_mail",
+    "ms_graph_mcp.intrabot_meetings",
+    "ms_graph_mcp.intrabot_recordings",
 )
+
+
+# Fork : outils amont remplacés par une réécriture (même nom, importée en dernier dans
+# __init__.py, le registre garde la dernière). Le test vérifie que c'est bien elle.
+_FORK_OVERRIDES = {
+    "files_search": "ms_graph_mcp.intrabot_files",
+    "files_get_content": "ms_graph_mcp.intrabot_files",
+    "meetings_list_with_transcripts": "ms_graph_mcp.intrabot_meetings",
+    "meetings_get_transcript": "ms_graph_mcp.intrabot_meetings",
+    "mail_get_thread": "ms_graph_mcp.intrabot_mail",
+    "mail_list_flagged": "ms_graph_mcp.intrabot_mail",
+    "mail_search": "ms_graph_mcp.intrabot_mail",
+}
 
 
 def _iter_tools(module):
@@ -98,6 +116,11 @@ class TestToolContract:
 
     def test_function_registered_in_global_registry(self, mod_path, fn):
         registry = get_registry()
+        override = _FORK_OVERRIDES.get(fn.__name__)
+        if override and mod_path != override:
+            # Fork : l'outil d'origine est volontairement remplacé par une réécriture.
+            assert registry.get(fn.__name__).fn.__module__ == override
+            return
         assert registry.get(fn.__name__) is fn._tool_spec, (
             f"{mod_path}.{fn.__name__} is not in the global tool registry — "
             "imports may be skipping the @tool decorator"
@@ -142,7 +165,7 @@ class TestPackageLayout:
             for dep in meta["project"]["dependencies"]
         }
         # Distribution name and import name differ for these.
-        declared |= {"jwt", "opentelemetry", "mcp_types", "dateutil"}
+        declared |= {"jwt", "opentelemetry", "mcp_types", "dateutil", "pil"}  # fork : pillow -> PIL
         allowed = declared | set(sys.stdlib_module_names) | {"ms_graph_mcp"}
 
         offenders: list[str] = []
@@ -180,7 +203,7 @@ class TestToolQualityContract:
         none is "non-read-only, potentially destructive, non-idempotent,
         open-world" — so a client may prompt the user before a harmless read.
 
-    These are tests rather than review notes because an 85-tool surface only stays
+    These are tests rather than review notes because an 89-tool surface only stays
     consistent if drift breaks the build.
     """
 
@@ -239,11 +262,29 @@ class TestToolQualityContract:
             f"tool selection: {sorted(short)[:10]}"
         )
 
+    # Fork : descriptions longues assumées (elles portent les consignes d'enchaînement
+    # entre outils que les modèles suivaient mal autrement). Liste fermée : un nouvel
+    # outil reste soumis à la limite, et cette liste ne doit pas grandir sans raison.
+    LONG_DESCRIPTION_ALLOWED = frozenset(
+        {
+            "files_get_content",
+            "files_resolve_url",
+            "files_search",
+            "mail_get_thread",
+            "mail_move",
+            "mail_search",
+            "meetings_get_recording",
+            "meetings_get_transcript",
+            "meetings_list_with_transcripts",
+        }
+    )
+
     def test_descriptions_are_not_bloated(self):
         long = [
             f"{name} ({len(spec.description)})"
             for name, spec in self._agent_specs()
             if len(spec.description) > self.MAX_DESCRIPTION
+            and name not in self.LONG_DESCRIPTION_ALLOWED
         ]
         assert not long, f"descriptions over {self.MAX_DESCRIPTION} chars: {sorted(long)}"
 

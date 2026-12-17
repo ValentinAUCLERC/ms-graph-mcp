@@ -162,14 +162,14 @@ async def test_chat_messages_drops_bodyless_system_events():
         ]
     }
     with patch("ms_graph_mcp.chats.graph_get", new=AsyncMock(return_value=payload)):
-        result = await chat_list_messages(ChatMessagesInput(chat_id="c1"), _CTX)
+        result = await chat_list_messages(ChatMessagesInput(chat_id="19:c1@thread.v2"), _CTX)
     assert [m["id"] for m in result] == ["m1"]
 
 
 async def test_chat_send_rejects_an_empty_message():
     with patch("ms_graph_mcp.chats.graph_post", new=AsyncMock()) as post:
         result = await chat_send_message(
-            SendChatMessageInput(chat_id="c1", message_html="   "), _CTX
+            SendChatMessageInput(chat_id="19:c1@thread.v2", message_html="   "), _CTX
         )
     post.assert_not_called()
     assert result["error"] == "INVALID_ARGUMENTS"
@@ -179,7 +179,7 @@ async def test_chat_send_reports_the_right_scope_on_denial():
     with patch("ms_graph_mcp.chats.graph_post", new=AsyncMock()) as post:
         post.side_effect = _http_error(403)
         result = await chat_send_message(
-            SendChatMessageInput(chat_id="c1", message_html="hi"), _CTX
+            SendChatMessageInput(chat_id="19:c1@thread.v2", message_html="hi"), _CTX
         )
     assert result["scope"] == "ChatMessage.Send"
 

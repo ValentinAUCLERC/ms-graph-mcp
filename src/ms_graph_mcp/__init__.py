@@ -39,6 +39,20 @@ from ms_graph_mcp import (  # noqa: E402  (after config so submodules see get_co
 )
 from ms_graph_mcp.config import GraphMcpConfig, get_config, reset_config, set_config
 
+# isort: split
+# fork: réécritures et ajouts, importés APRÈS les modules amont. Un @tool qui porte le
+# nom d'un outil existant le remplace dans le registre (le dernier enregistré gagne) :
+# files_search, files_get_content, meetings_list_with_transcripts,
+# meetings_get_transcript, mail_get_thread, mail_list_flagged, mail_search. Ne pas les
+# fusionner dans le bloc du haut : le tri alphabétique les ferait passer avant les
+# modules qu'ils remplacent.
+from ms_graph_mcp import (  # noqa: E402, F401
+    intrabot_files,
+    intrabot_mail,
+    intrabot_meetings,
+    intrabot_recordings,
+)
+
 __all__ = [
     # config seam
     "GraphMcpConfig",

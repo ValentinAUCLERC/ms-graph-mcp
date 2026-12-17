@@ -1,13 +1,27 @@
-# ms-graph-mcp
+# ms-graph-mcp (fork)
 
-<!-- mcp-name: io.github.nitin27may/ms-graph-mcp -->
+[![CI](https://github.com/ValentinAUCLERC/ms-graph-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/ValentinAUCLERC/ms-graph-mcp/actions/workflows/ci.yml)
+[![Container](https://img.shields.io/badge/ghcr.io-valentinauclerc%2Fms--graph--mcp-blue)](https://github.com/ValentinAUCLERC/ms-graph-mcp/pkgs/container/ms-graph-mcp)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[![PyPI](https://img.shields.io/pypi/v/ms-graph-mcp)](https://pypi.org/project/ms-graph-mcp/)
-[![CI](https://github.com/nitin27may/ms-graph-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/nitin27may/ms-graph-mcp/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](https://pypi.org/project/ms-graph-mcp/)
-[![Container](https://img.shields.io/badge/ghcr.io-ms--graph--mcp-blue)](https://github.com/nitin27may/ms-graph-mcp/pkgs/container/ms-graph-mcp)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/nitin27may/ms-graph-mcp/blob/main/LICENSE)
-[![MCP](https://img.shields.io/badge/MCP-server-orange)](https://modelcontextprotocol.io)
+> **Fork maintenu de [nitin27may/ms-graph-mcp](https://github.com/nitin27may/ms-graph-mcp)**, parti
+> de la 0.3.0. Il porte les correctifs et les outils dont [Intrabot](https://github.com/Intrapole)
+> (le chat IA interne d'Intrapole) a besoin : ids de chat Teams, recherche et lecture de fichiers
+> SharePoint, transcriptions et enregistrements Teams en délégué, recherche et rangement des mails,
+> auth Entra v1. Il n'attend pas l'amont, et ne publie pas sur PyPI (le nom `ms-graph-mcp` y
+> appartient au projet d'origine) : il se consomme par l'image
+> `ghcr.io/valentinauclerc/ms-graph-mcp:<version>`, épinglée par digest.
+>
+> - Ce qui diffère de l'amont : [CHANGELOG.md](CHANGELOG.md), et `grep -rn "fork" src/` pour chaque
+>   ligne modifiée dans un module amont. Les modules `intrabot_*.py` sont propres au fork.
+> - Publier : version dans `pyproject.toml` + entrée de changelog, puis
+>   `git tag vX.Y.Z && git push origin vX.Y.Z` (image GHCR + release GitHub). Le digest à épingler
+>   est dans le résumé du job `ghcr`.
+>
+> Le reste de ce README est celui de l'amont : les commandes `uvx`/`pip` qu'il donne installent le
+> paquet PyPI d'origine, pas ce fork.
+
+---
 
 A [Model Context Protocol](https://modelcontextprotocol.io) server for **Microsoft Graph** — 85
 tools across mail, calendar, meetings (including transcripts), Teams chat, files, SharePoint,
@@ -269,7 +283,7 @@ Two settings get you running; everything else has a working default.
 | `GRAPH_MCP_TENANT_ID` | Entra directory (tenant) id. Defaults to `common`. |
 | `GRAPH_MCP_SCOPES` | Comma-separated delegated scopes to request. Defaults to a read-only set. |
 | `GRAPH_MCP_TOOLSETS` | Which tool profiles to expose. Defaults to `core`. See below. |
-| `GRAPH_MCP_WRITE_SCOPE` | `true` to expose the 23 write tools. **Default off.** |
+| `GRAPH_MCP_WRITE_SCOPE` | `true` to expose the 24 write tools. **Default off.** |
 | `GRAPH_MCP_READ_ONLY` | `true` to remove the write tier from the deployment entirely. |
 | `GRAPH_MCP_LOG_LEVEL` | `INFO` logs every Graph call to stderr. Defaults to `WARNING`. |
 
@@ -280,16 +294,16 @@ For running it as a service, see
 
 ## Toolset profiles
 
-85 tools is a lot to put in front of a model. `GRAPH_MCP_TOOLSETS` selects named profiles, each a
+89 tools is a lot to put in front of a model. `GRAPH_MCP_TOOLSETS` selects named profiles, each a
 group of namespaces:
 
 | Profile | Namespaces | Read tools | Approx. tokens |
 |---|---|---:|---:|
-| `core` *(default)* | search, mail, calendar, files, people | 23 | ~4,200 |
+| `core` *(default)* | search, mail, calendar, files, people | 25 | ~4,200 |
 | `mail` | mail | 5 | ~800 |
 | `calendar` | calendar | 6 | ~1,500 |
-| `meetings` | meetings, calendar | 13 | ~2,900 |
-| `files` | files | 6 | ~900 |
+| `meetings` | meetings, calendar | 11 | ~2,900 |
+| `files` | files | 8 | ~900 |
 | `chat` | chat | 7 | ~1,000 |
 | `people` | people | 5 | ~750 |
 | `directory` | directory, people | 12 | ~1,900 |
@@ -320,11 +334,11 @@ Three tiers, one auth seam.
 | Tier | Count | Exposed when | Examples |
 |---|---:|---|---|
 | **Read** | 53 | always | `calendar_list_upcoming_events`, `mail_search`, `meetings_get_transcript`, `files_search`, `search_query` |
-| **Write** | 23 | `X-Write-Scope: true` | `mail_send`, `calendar_create_event`, `files_create_sharing_link`, `tasks_complete_todo` |
+| **Write** | 24 | `X-Write-Scope: true` | `mail_send`, `calendar_create_event`, `files_create_sharing_link`, `tasks_complete_todo` |
 | **Internal** | 9 | `X-Internal-Scope: true`, machine principal only | `graph_request` passthrough, drive walk/upload, message attachments, app-only `probe_graph_access` |
 
-The internal tier is not part of the agent surface. A model sees **76 agent-visible** tools.
-By namespace: mail 11 · tasks 11 · calendar 10 · files 10 · chat 8 · directory 7 · meetings 7 ·
+The internal tier is not part of the agent surface. A model sees **77 agent-visible** tools.
+By namespace: mail 12 · tasks 11 · calendar 10 · files 12 · chat 8 · directory 7 · meetings 5 ·
 people 6 · notes 5 · search 1.
 
 Tool names are namespaced by Graph permission family rather than by Microsoft product, because real

@@ -1,12 +1,13 @@
 [project]
 name = "ms-graph-mcp"
-version = "0.3.0"
-description = "Microsoft Graph MCP server — 85 tools across mail, calendar, meetings, Teams chat, files, search, people, directory, tasks and OneNote, over stdio or Streamable HTTP."
+version = "0.3.1"
+description = "Microsoft Graph MCP server — 89 tools across mail, calendar, meetings, Teams chat, files, search, people, directory, tasks and OneNote, over stdio or Streamable HTTP."
 requires-python = ">=3.12"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Nitin Singh", email = "nitin27may@gmail.com" }]
+maintainers = [{ name = "Valentin AUCLERC", email = "valentin.auclerc@gmail.com" }]
 keywords = ["mcp", "model-context-protocol", "microsoft-graph", "microsoft-365", "entra", "azure"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -43,12 +44,17 @@ dependencies = [
     "msal>=1.28.0",
     # NB: the Graph client is raw httpx by design — msgraph-sdk and azure-identity are
     # intentionally NOT dependencies.
+    # Fork : vignettes des enregistrements Teams (intrabot_recordings.py). PyAV lit le
+    # MP4 par plages HTTP sans le télécharger, Pillow redimensionne et encode en JPEG.
+    "av>=19.0.2,<20",
+    "pillow>=13.0.0,<14",
 ]
 
 [project.urls]
-Homepage = "https://github.com/nitin27may/ms-graph-mcp"
-Repository = "https://github.com/nitin27may/ms-graph-mcp"
-Issues = "https://github.com/nitin27may/ms-graph-mcp/issues"
+Homepage = "https://github.com/ValentinAUCLERC/ms-graph-mcp"
+Repository = "https://github.com/ValentinAUCLERC/ms-graph-mcp"
+Issues = "https://github.com/ValentinAUCLERC/ms-graph-mcp/issues"
+Upstream = "https://github.com/nitin27may/ms-graph-mcp"
 
 [project.scripts]
 ms-graph-mcp = "ms_graph_mcp.stdio:main"        # stdio transport (Claude Desktop, Claude Code, …)
@@ -86,3 +92,6 @@ testpaths = ["tests"]
 # importlib mode keeps same-named test modules in different directories distinct
 # (tests/test_config.py vs tests/entra/test_config.py) without needing __init__.py.
 addopts = "--import-mode=importlib"
+# Fork : les tests test_intrabot_* importent leurs voisins (ui_fixtures, FakeMailbox de
+# test_intrabot_mail_search), ce que le mode importlib ne permet pas sans ce chemin.
+pythonpath = ["tests"]
