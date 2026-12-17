@@ -93,7 +93,9 @@ class ChatToolsTest(unittest.TestCase):
         )
         with mock.patch.object(chats, "graph_get", get):
             result = asyncio.run(
-                chats.chat_list_messages(chats.ChatMessagesInput(chat_id=GROUP, max_results=5), CONTEXT)
+                chats.chat_list_messages(
+                    chats.ChatMessagesInput(chat_id=GROUP, max_results=5), CONTEXT
+                )
             )
         self.assertEqual(get.await_args.args[1], f"/chats/{GROUP}/messages")
         self.assertEqual(len(result), 1)
@@ -101,8 +103,13 @@ class ChatToolsTest(unittest.TestCase):
     def test_list_members_and_send_use_the_same_check(self) -> None:
         get = mock.AsyncMock(return_value={"value": []})
         post = mock.AsyncMock(return_value={"id": "42", "webUrl": ""})
-        with mock.patch.object(chats, "graph_get", get), mock.patch.object(chats, "graph_post", post):
-            asyncio.run(chats.chat_list_members(chats.ChatMembersInput(chat_id=ONE_ON_ONE), CONTEXT))
+        with (
+            mock.patch.object(chats, "graph_get", get),
+            mock.patch.object(chats, "graph_post", post),
+        ):
+            asyncio.run(
+                chats.chat_list_members(chats.ChatMembersInput(chat_id=ONE_ON_ONE), CONTEXT)
+            )
             sent = asyncio.run(
                 chats.chat_send_message(
                     chats.SendChatMessageInput(chat_id=MEETING, message_html="<p>ok</p>"), CONTEXT

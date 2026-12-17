@@ -13,11 +13,18 @@ import unittest
 from pathlib import Path
 
 from PIL import Image
+from ui_fixtures import (
+    FORM_LABELS,
+    MENU_LABELS,
+    SCREEN_SIZE,
+    pixels,
+    red_pixels,
+    rich_text_image,
+    teams_frame,
+    ui_screen,
+)
 
 from ms_graph_mcp import intrabot_captures as cap
-from ui_fixtures import (
-    FORM_LABELS, MENU_LABELS, SCREEN_SIZE, pixels, red_pixels, rich_text_image, teams_frame, ui_screen,
-)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -32,7 +39,11 @@ def word(text, left, top, width=60, height=20, line=(1, 1, 1), conf=95.0) -> cap
 
 class DetectScreenTest(unittest.TestCase):
     def real(self, name: str) -> Image.Image:
-        return Image.open(FIXTURES / name).convert("RGB").resize((1920, 1080), Image.Resampling.LANCZOS)
+        return (
+            Image.open(FIXTURES / name)
+            .convert("RGB")
+            .resize((1920, 1080), Image.Resampling.LANCZOS)
+        )
 
     def test_capture_reelle_eventsoft_galerie_a_droite(self):
         # 640×360 agrandie ×3 : écran partagé x 0-558, y 22-338 ; galerie à partir de x 568.
@@ -95,20 +106,30 @@ class FindTextTest(unittest.TestCase):
         self.assertEqual(count, 1)
 
     def test_coquille_de_lecture_toleree(self):
-        words = [word("Prestatlons", 10, 10, 110), word("en", 125, 10, 20), word("cours,", 150, 10, 50)]
+        words = [
+            word("Prestatlons", 10, 10, 110),
+            word("en", 125, 10, 20),
+            word("cours,", 150, 10, 50),
+        ]
         match, _, _ = cap.find_text(words, "Prestations en cours")
         self.assertIsNotNone(match)
         self.assertEqual(match.box, (10, 10, 200, 30))
 
     def test_mots_consecutifs_d_une_meme_ligne_seulement(self):
-        words = [word("Prestations", 10, 10, 110, line=(1, 1, 1)), word("en", 10, 60, 20, line=(2, 1, 1)),
-                 word("cours", 40, 60, 50, line=(2, 1, 1))]
+        words = [
+            word("Prestations", 10, 10, 110, line=(1, 1, 1)),
+            word("en", 10, 60, 20, line=(2, 1, 1)),
+            word("cours", 40, 60, 50, line=(2, 1, 1)),
+        ]
         match, _, near_texts = cap.find_text(words, "Prestations en cours")
         self.assertIsNone(match)
         self.assertIn("Prestations", near_texts)
 
     def test_partie_d_une_ligne(self):
-        words = [word(w, 10 + i * 100, 10, 90) for i, w in enumerate("Accueil Mes salaires Déconnexion".split())]
+        words = [
+            word(w, 10 + i * 100, 10, 90)
+            for i, w in enumerate("Accueil Mes salaires Déconnexion".split())
+        ]
         match, _, _ = cap.find_text(words, "mes salaires")
         self.assertEqual(match.box, (110, 10, 300, 30))
         self.assertEqual(match.text, "Mes salaires")
@@ -126,7 +147,10 @@ class FindTextTest(unittest.TestCase):
         self.assertIsNone(cap.find_text([word("OX", 5, 5)], "OK")[0])
 
     def test_plusieurs_occurrences(self):
-        words = [word("Planning", 500, 400, line=(2, 1, 1)), word("Planning", 20, 20, line=(1, 1, 1))]
+        words = [
+            word("Planning", 500, 400, line=(2, 1, 1)),
+            word("Planning", 20, 20, line=(1, 1, 1)),
+        ]
         match, count, _ = cap.find_text(words, "Planning")
         self.assertEqual(count, 2)
         self.assertEqual(match.box[:2], (20, 20))  # le plus haut à gauche
@@ -162,7 +186,9 @@ class OcrAndHighlightTest(unittest.TestCase):
 
     def test_tesseract_installe_avec_le_francais(self):
         self.assertTrue(cap.tesseract_available())
-        langs = cap.subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True).stdout.split()
+        langs = cap.subprocess.run(
+            ["tesseract", "--list-langs"], capture_output=True, text=True
+        ).stdout.split()
         self.assertIn("fra", langs)
         self.assertIn("eng", langs)
 
@@ -192,7 +218,10 @@ class OcrAndHighlightTest(unittest.TestCase):
         self.assertEqual(red_pixels(self.screen), 0)
 
     def test_deux_cadres_numerotes(self):
-        boxes = [(i, cap.find_text(self.words, t)[0].box) for i, t in enumerate(("Planning", "Mes salaires"), 1)]
+        boxes = [
+            (i, cap.find_text(self.words, t)[0].box)
+            for i, t in enumerate(("Planning", "Mes salaires"), 1)
+        ]
         out = cap.draw_highlights(self.screen, boxes)
         r = cap.BADGE_RADIUS
         for _, box in boxes:
@@ -211,14 +240,16 @@ class OcrAndHighlightTest(unittest.TestCase):
         started = time.monotonic()
         words = cap.ocr_words(img)
         elapsed = time.monotonic() - started
-        print(f"\n[mesure] OCR 1920×1080 riche en texte : {elapsed:.2f} s, {len(words)} mots", file=sys.stderr)
+        print(
+            f"\n[mesure] OCR 1920×1080 riche en texte : {elapsed:.2f} s, {len(words)} mots",
+            file=sys.stderr,
+        )
         self.assertGreater(len(words), 150)
         self.assertLess(elapsed, 10)
 
     def test_texte_clair_sur_fond_fonce_en_lecture_inversee(self):
         img = Image.new("RGB", (900, 200), (18, 98, 196))
         from PIL import ImageDraw
-
         from ui_fixtures import font
 
         ImageDraw.Draw(img).text((60, 80), "Valider la demande", font=font(), fill="white")

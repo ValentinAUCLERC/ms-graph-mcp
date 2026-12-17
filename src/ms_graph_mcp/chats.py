@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from ms_graph_mcp.client import graph_get, graph_post
 from ms_graph_mcp.errors import graph_error_response, invalid_arguments
-from ms_graph_mcp.odata import validate_chat_id  # patched: intrabot chat ids
+from ms_graph_mcp.odata import validate_chat_id  # fork: ids de chat Teams
 from ms_graph_mcp.tooling import READ_ONLY, WRITE_SEND, tool
 
 _CHAT_SELECT = "id,topic,chatType,createdDateTime,lastUpdatedDateTime,webUrl"

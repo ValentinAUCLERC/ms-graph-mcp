@@ -74,10 +74,17 @@ def event(id_: str, subject: str, start: str, end: str, url: str | None) -> dict
         "subject": subject,
         "start": {"dateTime": start, "timeZone": "UTC"},
         "end": {"dateTime": end, "timeZone": "UTC"},
-        "organizer": {"emailAddress": {"name": "Valentin AUCLERC", "address": "v.auclerc@intrapole.fr"}},
+        "organizer": {
+            "emailAddress": {"name": "Valentin AUCLERC", "address": "v.auclerc@intrapole.fr"}
+        },
         "attendees": [
             {"emailAddress": {"name": "Hatem HELLAL", "address": "h.hellal@intrapole.fr"}},
-            {"emailAddress": {"name": "Pascal Tursan d'Espaignet", "address": "p.tursan@intrapole.fr"}},
+            {
+                "emailAddress": {
+                    "name": "Pascal Tursan d'Espaignet",
+                    "address": "p.tursan@intrapole.fr",
+                }
+            },
         ],
         "isOnlineMeeting": url is not None,
         "onlineMeeting": {"joinUrl": url} if url else None,
@@ -169,8 +176,12 @@ class PureHelpersTest(unittest.TestCase):
         self.assertEqual(recap["threadType"], "GroupChat")
 
     def test_short_or_foreign_links_give_none(self):
-        self.assertIsNone(m.online_meeting_id_from_join_url("https://teams.microsoft.com/meet/123456?p=abc"))
-        self.assertIsNone(m.online_meeting_id_from_join_url("https://example.com/l/meetup-join/x/0"))
+        self.assertIsNone(
+            m.online_meeting_id_from_join_url("https://teams.microsoft.com/meet/123456?p=abc")
+        )
+        self.assertIsNone(
+            m.online_meeting_id_from_join_url("https://example.com/l/meetup-join/x/0")
+        )
         self.assertIsNone(m.online_meeting_id_from_join_url(join_url(oid="pas-un-oid")))
 
     def test_parse_vtt_merges_turns_and_cleans(self):
@@ -187,8 +198,10 @@ class PureHelpersTest(unittest.TestCase):
         )
 
     def test_hour_timestamps_and_speaker_shares(self):
-        cues = m.parse_vtt("WEBVTT\n\n01:02:03.000 --> 01:02:05.000\n<v A>aaaa</v>\n\n"
-                           "01:02:06.000 --> 01:02:07.000\n<v B>b</v>\n")
+        cues = m.parse_vtt(
+            "WEBVTT\n\n01:02:03.000 --> 01:02:05.000\n<v A>aaaa</v>\n\n"
+            "01:02:06.000 --> 01:02:07.000\n<v B>b</v>\n"
+        )
         self.assertEqual(m.compact_turns(cues)[0], "[1:02:03] A : aaaa")
         shares = m.speaker_shares(cues, buckets=4)
         self.assertEqual([(x["name"], x["share"]) for x in shares], [("A", "80 %"), ("B", "20 %")])
@@ -223,15 +236,42 @@ class ListMeetingsTest(unittest.TestCase):
         self.g = FakeGraph()
         self.g.install()
         url = join_url()
-        self.g.on("/me/calendarView", {"value": [
-            event("EV3", "Point hebdo YouTrack", "2026-11-17T13:00:00.0000000", "2026-11-17T14:00:00.0000000", url),
-            event("EV2", "Déjeuner", "2026-11-12T11:00:00.0000000", "2026-11-12T12:00:00.0000000", None),
-            event("EV1", "Point hebdo YouTrack", "2026-11-10T13:00:00.0000000", "2026-11-10T14:00:00.0000000", url),
-        ]})
+        self.g.on(
+            "/me/calendarView",
+            {
+                "value": [
+                    event(
+                        "EV3",
+                        "Point hebdo YouTrack",
+                        "2026-11-17T13:00:00.0000000",
+                        "2026-11-17T14:00:00.0000000",
+                        url,
+                    ),
+                    event(
+                        "EV2",
+                        "Déjeuner",
+                        "2026-11-12T11:00:00.0000000",
+                        "2026-11-12T12:00:00.0000000",
+                        None,
+                    ),
+                    event(
+                        "EV1",
+                        "Point hebdo YouTrack",
+                        "2026-11-10T13:00:00.0000000",
+                        "2026-11-10T14:00:00.0000000",
+                        url,
+                    ),
+                ]
+            },
+        )
 
     def test_lists_teams_meetings_with_transcript_per_occurrence(self):
-        self.g.on(TRANSCRIPTS, {"value": [{"id": "T1", "createdDateTime": "2026-11-10T13:01:12.123Z"}]})
-        res = run(m.meetings_list_with_transcripts(m.ListMeetingsInput(subject_contains="youtrack"), CTX))
+        self.g.on(
+            TRANSCRIPTS, {"value": [{"id": "T1", "createdDateTime": "2026-11-10T13:01:12.123Z"}]}
+        )
+        res = run(
+            m.meetings_list_with_transcripts(m.ListMeetingsInput(subject_contains="youtrack"), CTX)
+        )
         rows = res["meetings"]
         self.assertEqual([r["event_id"] for r in rows], ["EV3", "EV1"])
         self.assertEqual(rows[0]["transcript"], "aucune")
@@ -242,9 +282,15 @@ class ListMeetingsTest(unittest.TestCase):
 
     def test_subject_filter_ignores_accents(self):
         self.g.on(TRANSCRIPTS, {"value": []})
-        res = run(m.meetings_list_with_transcripts(m.ListMeetingsInput(subject_contains="HEBDO youtrack"), CTX))
+        res = run(
+            m.meetings_list_with_transcripts(
+                m.ListMeetingsInput(subject_contains="HEBDO youtrack"), CTX
+            )
+        )
         self.assertEqual(res["returned"], 2)
-        res = run(m.meetings_list_with_transcripts(m.ListMeetingsInput(subject_contains="déjeuner"), CTX))
+        res = run(
+            m.meetings_list_with_transcripts(m.ListMeetingsInput(subject_contains="déjeuner"), CTX)
+        )
         self.assertEqual(res["returned"], 0)  # pas une réunion Teams
         self.assertIn("hint", res)
 
@@ -256,15 +302,28 @@ class ListMeetingsTest(unittest.TestCase):
         self.assertIn("Insufficient privileges", res["graph_error"])
 
     def test_future_meeting_is_not_looked_up(self):
-        self.g.on("/me/calendarView", {"value": [
-            event("EV9", "Point hebdo YouTrack", "2099-01-05T13:00:00.0000000", "2099-01-05T14:00:00.0000000", join_url()),
-        ]})
+        self.g.on(
+            "/me/calendarView",
+            {
+                "value": [
+                    event(
+                        "EV9",
+                        "Point hebdo YouTrack",
+                        "2099-01-05T13:00:00.0000000",
+                        "2099-01-05T14:00:00.0000000",
+                        join_url(),
+                    ),
+                ]
+            },
+        )
         res = run(m.meetings_list_with_transcripts(m.ListMeetingsInput(), CTX))
         self.assertEqual(res["meetings"][0]["transcript"], "à venir")
         self.assertEqual(self.g.count(TRANSCRIPTS), 0)
 
     def test_bad_dates(self):
-        res = run(m.meetings_list_with_transcripts(m.ListMeetingsInput(start_date="10/11/2026"), CTX))
+        res = run(
+            m.meetings_list_with_transcripts(m.ListMeetingsInput(start_date="10/11/2026"), CTX)
+        )
         self.assertEqual(res["error"], "INVALID_ARGUMENTS")
 
 
@@ -272,13 +331,25 @@ class GetTranscriptTest(unittest.TestCase):
     def setUp(self):
         self.g = FakeGraph()
         self.g.install()
-        self.g.on("/me/events/EV1=", event(
-            "EV1=", "Présentation Youtrack", "2026-11-10T13:00:00.0000000", "2026-11-10T14:00:00.0000000", join_url()
-        ))
-        self.g.on(TRANSCRIPTS, {"value": [
-            {"id": "T0", "createdDateTime": "2026-11-03T13:00:00Z"},
-            {"id": "T1", "createdDateTime": "2026-11-10T13:01:12.123Z"},
-        ]})
+        self.g.on(
+            "/me/events/EV1=",
+            event(
+                "EV1=",
+                "Présentation Youtrack",
+                "2026-11-10T13:00:00.0000000",
+                "2026-11-10T14:00:00.0000000",
+                join_url(),
+            ),
+        )
+        self.g.on(
+            TRANSCRIPTS,
+            {
+                "value": [
+                    {"id": "T0", "createdDateTime": "2026-11-03T13:00:00Z"},
+                    {"id": "T1", "createdDateTime": "2026-11-10T13:01:12.123Z"},
+                ]
+            },
+        )
 
     def test_reads_the_occurrence_transcript_compacted(self):
         self.g.on(f"{TRANSCRIPTS}/T1/content", VTT)
@@ -305,7 +376,9 @@ class GetTranscriptTest(unittest.TestCase):
         self.g.on(f"{TRANSCRIPTS}/T1/content", "WEBVTT\n\n" + cues)
         pages, offset = [], 0
         while True:
-            res = run(m.meetings_get_transcript(m.GetTranscriptInput(event_id="EV1=", offset=offset), CTX))
+            res = run(
+                m.meetings_get_transcript(m.GetTranscriptInput(event_id="EV1=", offset=offset), CTX)
+            )
             self.assertLessEqual(len(json.dumps(res, ensure_ascii=False)), 28_000)
             pages.append(res["transcript"])
             self.assertEqual(offset == 0, "activity" in res["speakers"][0])
@@ -321,6 +394,7 @@ class GetTranscriptTest(unittest.TestCase):
             if request.headers["accept"] == "text/vtt":
                 return forbidden("SpeakerAttributionNotAllowed")
             return "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nBonjour.\n"
+
         self.g.on(f"{TRANSCRIPTS}/T1/content", content)
         res = run(m.meetings_get_transcript(m.GetTranscriptInput(event_id="EV1="), CTX))
         self.assertEqual(res["transcript"], "[00:01] Bonjour.")
@@ -342,15 +416,25 @@ class GetTranscriptTest(unittest.TestCase):
     def test_derived_id_unknown_falls_back_to_join_url_filter(self):
         self.g.routes.pop(("GET", TRANSCRIPTS))
         self.g.on("/me/onlineMeetings", {"value": [{"id": "OTHER"}]})
-        self.g.on("/me/onlineMeetings/OTHER/transcripts", {"value": [{"id": "T9", "createdDateTime": "2026-11-10T13:00:30Z"}]})
+        self.g.on(
+            "/me/onlineMeetings/OTHER/transcripts",
+            {"value": [{"id": "T9", "createdDateTime": "2026-11-10T13:00:30Z"}]},
+        )
         self.g.on("/me/onlineMeetings/OTHER/transcripts/T9/content", VTT)
         res = run(m.meetings_get_transcript(m.GetTranscriptInput(event_id="EV1="), CTX))
         self.assertTrue(res["complete"])
-        filt = next(r for r in self.g.calls if urllib.parse.unquote(r.url.path).endswith("/me/onlineMeetings"))
+        filt = next(
+            r
+            for r in self.g.calls
+            if urllib.parse.unquote(r.url.path).endswith("/me/onlineMeetings")
+        )
         self.assertIn("JoinWebUrl eq", urllib.parse.unquote(str(filt.url)))
 
     def test_join_url_without_event(self):
-        self.g.on(f"/me/onlineMeetings/{MEETING_ID}", {"subject": "Présentation Youtrack", "startDateTime": "2026-11-10T13:00:00Z"})
+        self.g.on(
+            f"/me/onlineMeetings/{MEETING_ID}",
+            {"subject": "Présentation Youtrack", "startDateTime": "2026-11-10T13:00:00Z"},
+        )
         self.g.on(f"{TRANSCRIPTS}/T1/content", VTT)
         res = run(m.meetings_get_transcript(m.GetTranscriptInput(join_url=join_url()), CTX))
         self.assertEqual(res["subject"], "Présentation Youtrack")
@@ -361,12 +445,17 @@ class GetTranscriptTest(unittest.TestCase):
         self.assertEqual(res["error"], "INVALID_ARGUMENTS")
 
     def test_scheduled_meeting_recap_reads_the_transcript(self):
-        self.g.on(f"/me/onlineMeetings/{MEETING_ID}", {"subject": "Présentation Youtrack", "startDateTime": "2026-11-10T13:00:00Z"})
+        self.g.on(
+            f"/me/onlineMeetings/{MEETING_ID}",
+            {"subject": "Présentation Youtrack", "startDateTime": "2026-11-10T13:00:00Z"},
+        )
         self.g.on(f"{TRANSCRIPTS}/T1/content", VTT)
         res = run(m.meetings_get_transcript(m.GetTranscriptInput(join_url=recap_url()), CTX))
         self.assertEqual(res["subject"], "Présentation Youtrack")
         self.assertIn("Freshdesk", res["transcript"])
-        self.assertEqual(self.g.count("/me/onlineMeetings"), 0)  # id calculé, pas de filtre JoinWebUrl
+        self.assertEqual(
+            self.g.count("/me/onlineMeetings"), 0
+        )  # id calculé, pas de filtre JoinWebUrl
 
     def test_adhoc_call_recap_is_explained_without_calling_graph(self):
         res = run(m.meetings_get_transcript(m.GetTranscriptInput(join_url=RECAP_GROUP_CHAT), CTX))
@@ -375,14 +464,21 @@ class GetTranscriptTest(unittest.TestCase):
         self.assertFalse(res["retryable"])
         # D'abord l'outil natif stream_transcript (s'il est proposé), la vidéo par fichier, sinon le
         # fichier de transcription téléchargé.
-        self.assertTrue(res["message"].startswith(
-            "Si l'outil stream_transcript est disponible, appelle-le avec "
-            "drive_id=b!DC-1f36sgkqCJ8flxMGFCjKxTber-6RFoWdtfF9ddXtF0MeK4C63Qpx-rilXWlB1 "
-            "et item_id=01GUTYYWHMP64HPDJHRNBKZ7CZAJXXC43T ; la vidéo et ses vignettes : "
-            "meetings_get_recording avec les mêmes drive_id et item_id. Sinon demande à l'utilisateur"
-        ))
-        for words in ("appel Teams improvisé", "conversation de groupe", "droits délégués",
-                      "Transcription › Télécharger", "la joindre à la conversation"):
+        self.assertTrue(
+            res["message"].startswith(
+                "Si l'outil stream_transcript est disponible, appelle-le avec "
+                "drive_id=b!DC-1f36sgkqCJ8flxMGFCjKxTber-6RFoWdtfF9ddXtF0MeK4C63Qpx-rilXWlB1 "
+                "et item_id=01GUTYYWHMP64HPDJHRNBKZ7CZAJXXC43T ; la vidéo et ses vignettes : "
+                "meetings_get_recording avec les mêmes drive_id et item_id. Sinon demande à l'utilisateur"
+            )
+        )
+        for words in (
+            "appel Teams improvisé",
+            "conversation de groupe",
+            "droits délégués",
+            "Transcription › Télécharger",
+            "la joindre à la conversation",
+        ):
             self.assertIn(words, res["message"])
         self.assertEqual(res["recording"], "Installation Client PGS-HOST.mp4")
         self.assertEqual(
@@ -390,7 +486,9 @@ class GetTranscriptTest(unittest.TestCase):
             "https://intrapolefr-my.sharepoint.com/personal/m_belair_intrapole_fr/Documents/"
             "Enregistrements/Installation%20Client%20PGS-HOST.mp4?web=1",
         )
-        self.assertEqual(res["drive_id"], "b!DC-1f36sgkqCJ8flxMGFCjKxTber-6RFoWdtfF9ddXtF0MeK4C63Qpx-rilXWlB1")
+        self.assertEqual(
+            res["drive_id"], "b!DC-1f36sgkqCJ8flxMGFCjKxTber-6RFoWdtfF9ddXtF0MeK4C63Qpx-rilXWlB1"
+        )
         self.assertEqual(res["item_id"], "01GUTYYWHMP64HPDJHRNBKZ7CZAJXXC43T")
         self.assertEqual(res["chat_id"], "19:33c36ed5ed924cf7bae61b7b9de08e37@thread.v2")
 
@@ -417,9 +515,16 @@ class GetTranscriptTest(unittest.TestCase):
         self.assertEqual(self.g.count("/me/onlineMeetings"), 1)
 
     def test_event_with_a_non_teams_link_skips_the_join_url_filter(self):
-        self.g.on("/me/events/EV7", event(
-            "EV7", "Zoom client", "2026-11-10T13:00:00.0000000", "2026-11-10T14:00:00.0000000", "https://zoom.us/j/123"
-        ))
+        self.g.on(
+            "/me/events/EV7",
+            event(
+                "EV7",
+                "Zoom client",
+                "2026-11-10T13:00:00.0000000",
+                "2026-11-10T14:00:00.0000000",
+                "https://zoom.us/j/123",
+            ),
+        )
         res = run(m.meetings_get_transcript(m.GetTranscriptInput(event_id="EV7"), CTX))
         self.assertEqual(res["error"], "NOT_FOUND")
         self.assertEqual(self.g.count("/me/onlineMeetings"), 0)
@@ -431,9 +536,15 @@ class RegistryTest(unittest.TestCase):
         for name in ("meetings_list_with_transcripts", "meetings_get_transcript"):
             self.assertEqual(reg.get(name).fn.__module__, "ms_graph_mcp.intrabot_meetings")
             self.assertIn(name, READ_TOOL_NAME_SET)
-        for hidden in ("meetings_get_from_join_url", "meetings_list_transcripts", "meetings_get_transcript_by_event"):
+        for hidden in (
+            "meetings_get_from_join_url",
+            "meetings_list_transcripts",
+            "meetings_get_transcript_by_event",
+        ):
             self.assertNotIn(hidden, READ_TOOL_NAME_SET)
-        self.assertEqual(reg.get("get_meeting_transcript").fn.__module__, "ms_graph_mcp.intrabot_meetings")
+        self.assertEqual(
+            reg.get("get_meeting_transcript").fn.__module__, "ms_graph_mcp.intrabot_meetings"
+        )
         names = [s.name for s in resolve_read_tools()]
         self.assertIn("meetings_get_transcript", names)
 

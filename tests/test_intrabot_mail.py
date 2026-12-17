@@ -26,20 +26,36 @@ MSG_ID = "AQMkADJlMjkyOGIwLWRjODctNDVkYi04MTZkLTA0ODI3YjJjMWMzMQBGAAADGtgPqA-_T0
 CTX = {"access_token": "tok"}
 
 
-def message(i: int, *, subject: str = "[#RJW-827-72276]: Urgent", unique: str | None = None, body: str | None = None,
-            sender: str = "Olivier Doucet", address: str = "odoucet@oxeva.fr") -> dict:
-    body = body if body is not None else f"Réponse {i}\r\n\r\n\r\n\r\nLe {i - 1} a écrit :\r\n> message {i - 1}"
+def message(
+    i: int,
+    *,
+    subject: str = "[#RJW-827-72276]: Urgent",
+    unique: str | None = None,
+    body: str | None = None,
+    sender: str = "Olivier Doucet",
+    address: str = "odoucet@oxeva.fr",
+) -> dict:
+    body = (
+        body
+        if body is not None
+        else f"Réponse {i}\r\n\r\n\r\n\r\nLe {i - 1} a écrit :\r\n> message {i - 1}"
+    )
     return {
         "id": f"msg-{i}",
         "subject": subject,
         "from": {"emailAddress": {"name": sender, "address": address}},
-        "toRecipients": [{"emailAddress": {"name": "Valentin AUCLERC", "address": "v.auclerc@intrapole.fr"}}],
+        "toRecipients": [
+            {"emailAddress": {"name": "Valentin AUCLERC", "address": "v.auclerc@intrapole.fr"}}
+        ],
         "ccRecipients": [],
         "receivedDateTime": f"2026-01-27T10:{i:02d}:00Z",
         "hasAttachments": False,
         "conversationId": CONV,
         "webLink": f"https://outlook.office365.com/owa/?ItemID=msg-{i}",
-        "uniqueBody": {"contentType": "text", "content": unique if unique is not None else f"Réponse {i}\r\n"},
+        "uniqueBody": {
+            "contentType": "text",
+            "content": unique if unique is not None else f"Réponse {i}\r\n",
+        },
         "body": {"contentType": "text", "content": body},
     }
 
@@ -59,28 +75,46 @@ class FakeGraph:
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.calls.append(request)
         if self.status:
-            return httpx.Response(self.status, headers={"Retry-After": "7"},
-                                  json={"error": {"code": "TooManyRequests", "message": "slow down"}})
+            return httpx.Response(
+                self.status,
+                headers={"Retry-After": "7"},
+                json={"error": {"code": "TooManyRequests", "message": "slow down"}},
+            )
         raw = request.url.query.decode()
         q = dict(urllib.parse.parse_qsl(raw))
         path = urllib.parse.unquote(request.url.path).removeprefix("/v1.0")
         if path.startswith("/me/messages/"):
             found = self.by_id.get(path.removeprefix("/me/messages/"))
             if not found:
-                return httpx.Response(404, json={"error": {"code": "ErrorItemNotFound", "message": "nope"}})
+                return httpx.Response(
+                    404, json={"error": {"code": "ErrorItemNotFound", "message": "nope"}}
+                )
             return httpx.Response(200, json={"conversationId": found["conversationId"]})
         flt, order = q.get("$filter", ""), q.get("$orderby", "")
         if order and order.split()[0] not in flt:
-            return httpx.Response(400, json={"error": {
-                "code": "InefficientFilter",
-                "message": "The restriction or sort order is too complex for this operation."}})
+            return httpx.Response(
+                400,
+                json={
+                    "error": {
+                        "code": "InefficientFilter",
+                        "message": "The restriction or sort order is too complex for this operation.",
+                    }
+                },
+            )
         items = self.messages
         if "conversationId eq '" in flt:
             wanted = flt.split("conversationId eq '", 1)[1].rsplit("'", 1)[0].replace("''", "'")
             if wanted in self.by_id or wanted in self.refused:
                 # Vrai Graph (2026-12-14) : un id de message dans ce filtre → 400, pas une liste vide.
-                return httpx.Response(400, json={"error": {
-                    "code": "ErrorInvalidValueForFilter", "message": "The value in the filter is invalid."}})
+                return httpx.Response(
+                    400,
+                    json={
+                        "error": {
+                            "code": "ErrorInvalidValueForFilter",
+                            "message": "The value in the filter is invalid.",
+                        }
+                    },
+                )
             items = [x for x in items if x["conversationId"] == wanted]
         if "flag/flagStatus eq 'flagged'" in flt:
             items = [x for x in items if (x.get("flag") or {}).get("flagStatus") == "flagged"]
@@ -88,11 +122,13 @@ class FakeGraph:
         skip = int(q.get("$skip", "0"))
         top = int(q.get("$top", str(self.page_size)))
         size = min(top, self.page_size)
-        chunk = items[skip:skip + size]
+        chunk = items[skip : skip + size]
         out: dict = {"value": chunk}
         if skip + size < len(items):
             nq = dict(q, **{"$skip": str(skip + size)})
-            out["@odata.nextLink"] = f"https://graph.microsoft.com/v1.0/me/messages?{m.odata_query(nq)}"
+            out["@odata.nextLink"] = (
+                f"https://graph.microsoft.com/v1.0/me/messages?{m.odata_query(nq)}"
+            )
         return httpx.Response(200, json=out)
 
     def install(self) -> None:
@@ -141,6 +177,7 @@ class HelpersTest(unittest.TestCase):
 
     def test_clean_text_stays_fast_on_huge_unbroken_text(self) -> None:
         import time
+
         started = time.monotonic()
         m.clean_text("A" * 300_000 + "<B>")
         self.assertLess(time.monotonic() - started, 2.0)
@@ -163,8 +200,16 @@ class MailGetThreadTest(unittest.TestCase):
         g = FakeGraph([message(1)])
         g.install()
         with self.assertRaises(m.GraphError) as ctx:
-            run(m._get("tok", "/me/messages", params={
-                "$filter": f"conversationId eq '{CONV}'", "$orderby": "receivedDateTime asc"}))
+            run(
+                m._get(
+                    "tok",
+                    "/me/messages",
+                    params={
+                        "$filter": f"conversationId eq '{CONV}'",
+                        "$orderby": "receivedDateTime asc",
+                    },
+                )
+            )
         self.assertEqual((ctx.exception.status, ctx.exception.code), (400, "InefficientFilter"))
 
     def test_reads_whole_thread_oldest_first_in_plain_text(self) -> None:
@@ -188,12 +233,20 @@ class MailGetThreadTest(unittest.TestCase):
         self.assertEqual(req.headers["Prefer"], 'outlook.body-content-type="text"')
         q = dict(urllib.parse.parse_qsl(req.url.query.decode()))
         self.assertEqual(q["$orderby"], "receivedDateTime asc")
-        self.assertTrue(q["$filter"].startswith("receivedDateTime ge 1900-01-01T00:00:00Z and conversationId eq"))
+        self.assertTrue(
+            q["$filter"].startswith(
+                "receivedDateTime ge 1900-01-01T00:00:00Z and conversationId eq"
+            )
+        )
         self.assertIn("uniqueBody", q["$select"])
 
     def test_forward_keeps_full_body(self) -> None:
-        fwd = message(1, subject="TR: [oxeva/intrapole] Run failed", unique="Vous pouvez regarder ?",
-                      body="Vous pouvez regarder ?\r\n\r\nDe : GitHub\r\nERROR: failed to solve")
+        fwd = message(
+            1,
+            subject="TR: [oxeva/intrapole] Run failed",
+            unique="Vous pouvez regarder ?",
+            body="Vous pouvez regarder ?\r\n\r\nDe : GitHub\r\nERROR: failed to solve",
+        )
         FakeGraph([fwd]).install()
         res = thread()
         self.assertIn("ERROR: failed to solve", res["messages"][0]["body_text"])
@@ -273,7 +326,12 @@ class MailListFlaggedTest(unittest.TestCase):
 class RegistryTest(unittest.TestCase):
     def test_tools_replaced_and_exposed(self) -> None:
         reg = get_registry()
-        for name in ("mail_get_thread", "get_email_thread", "mail_list_flagged", "get_flagged_emails"):
+        for name in (
+            "mail_get_thread",
+            "get_email_thread",
+            "mail_list_flagged",
+            "get_flagged_emails",
+        ):
             self.assertEqual(reg.get(name).fn.__module__, "ms_graph_mcp.intrabot_mail")
         names = {s.name for s in resolve_read_tools()}
         self.assertTrue({"mail_get_thread", "mail_list_flagged"} <= names)

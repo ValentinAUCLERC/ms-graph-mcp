@@ -75,7 +75,9 @@ _FIRST_CONTACT_RE = re.compile(
 )
 _CID_RE = re.compile(r"\[cid:[^\]\s]*\]")
 # Liens réécrits par Defender (« texte<https://xx.safelinks.protection.outlook.com/?url=…> »).
-_SAFELINK_RE = re.compile(r"<https://[a-z0-9]+\.safelinks\.protection\.outlook\.com/\?url=([^&>\s]+)[^>\s]*>")
+_SAFELINK_RE = re.compile(
+    r"<https://[a-z0-9]+\.safelinks\.protection\.outlook\.com/\?url=([^&>\s]+)[^>\s]*>"
+)
 # « url<url> » et « adresse<mailto:adresse> » : la version texte d'Outlook double chaque lien.
 _DOUBLED_LINK_RE = re.compile(r"(\S{1,500})<(?:mailto:)?\1>")
 
@@ -89,7 +91,9 @@ def _client(**kwargs: Any) -> httpx.AsyncClient:
 
 
 class GraphError(Exception):
-    def __init__(self, status: int, code: str = "", message: str = "", retry_after: float | None = None):
+    def __init__(
+        self, status: int, code: str = "", message: str = "", retry_after: float | None = None
+    ):
         super().__init__(f"HTTP {status} {code} {message}".strip())
         self.status = status
         self.code = code
@@ -114,7 +118,9 @@ def _graph_url(path_or_url: str) -> str:
     return url
 
 
-async def _get(token: str, path_or_url: str, *, params: dict | None = None, prefer: str = "") -> Any:
+async def _get(
+    token: str, path_or_url: str, *, params: dict | None = None, prefer: str = ""
+) -> Any:
     url = _graph_url(path_or_url)
     if params:
         url = f"{url}?{odata_query(params)}"
@@ -259,7 +265,9 @@ class GetEmailThreadInput(BaseModel):
     )
     max_results: int = Field(20, description="Nombre maximum de messages par page (1-50).")
     offset: int = Field(
-        0, ge=0, description="Position de lecture : 0, puis la valeur next_offset du résultat précédent."
+        0,
+        ge=0,
+        description="Position de lecture : 0, puis la valeur next_offset du résultat précédent.",
     )
 
 
@@ -297,7 +305,9 @@ async def mail_get_thread(params: GetEmailThreadInput, context: dict) -> dict:
     token = context["access_token"]
     conversation_id = params.conversation_id.strip().strip("'\"").strip()
     if not conversation_id:
-        return invalid_arguments("conversation_id vide : le reprendre d'un résultat de mail_search.")
+        return invalid_arguments(
+            "conversation_id vide : le reprendre d'un résultat de mail_search."
+        )
     try:
         try:
             messages, capped = await _thread_messages(token, conversation_id)
@@ -389,10 +399,21 @@ async def mail_list_flagged(params: GetFlaggedEmailsInput, context: dict) -> lis
 # Noms de dossiers connus de Graph (« well-known folder names ») : valables quelle
 # que soit la langue de la boîte, passés tels quels dans /me/mailFolders/<nom>.
 # L'original n'acceptait que inbox, sentitems, drafts, deleteditems et junkemail (+ all).
-WELL_KNOWN_FOLDERS = frozenset({
-    "inbox", "sentitems", "drafts", "deleteditems", "junkemail", "archive", "outbox",
-    "clutter", "conversationhistory", "scheduled", "recoverableitemsdeletions",
-})
+WELL_KNOWN_FOLDERS = frozenset(
+    {
+        "inbox",
+        "sentitems",
+        "drafts",
+        "deleteditems",
+        "junkemail",
+        "archive",
+        "outbox",
+        "clutter",
+        "conversationhistory",
+        "scheduled",
+        "recoverableitemsdeletions",
+    }
+)
 # Dossiers lus par page lors de la résolution d'un chemin (Graph en renvoie 10 par défaut).
 FOLDER_PAGE_SIZE = 100
 # Garde-fou contre une suite de nextLink sans fin : 2 000 dossiers frères au plus.
@@ -457,7 +478,12 @@ def _listing(names: list[str]) -> str:
 
 
 def _folder_not_found(
-    folder: str, missing: str, parent: str, siblings: list[dict], top_level: list[dict], tool: str = "mail_search"
+    folder: str,
+    missing: str,
+    parent: str,
+    siblings: list[dict],
+    top_level: list[dict],
+    tool: str = "mail_search",
 ) -> dict:
     top_names = _folder_names(top_level)
     sub_names = _folder_names(siblings) if parent else []
@@ -491,7 +517,9 @@ def _folder_not_found(
     return out
 
 
-async def find_folder(token: str, folder: str, tool: str = "mail_search") -> tuple[dict | None, dict | None]:
+async def find_folder(
+    token: str, folder: str, tool: str = "mail_search"
+) -> tuple[dict | None, dict | None]:
     """Le dossier demandé, ou une erreur prête à renvoyer (``tool`` choisit la consigne d'erreur).
 
     Dossier trouvé : ``{"id", "path", "chain", "well_known"}``. ``id`` est l'id Graph du
@@ -535,7 +563,9 @@ async def find_folder(token: str, folder: str, tool: str = "mail_search") -> tup
             if found is None and i == 0 and _folder_key(segment) in WELL_KNOWN_FOLDERS:
                 found = {"id": _folder_key(segment), "displayName": segment}
             if found is None:
-                return None, _folder_not_found(raw, segment, "/".join(names), level, top_level, tool)
+                return None, _folder_not_found(
+                    raw, segment, "/".join(names), level, top_level, tool
+                )
             chain.append(found["id"])
             names.append((found.get("displayName") or segment).strip())
             if i < len(segments) - 1:
@@ -685,7 +715,11 @@ def _move_failure(exc: GraphError) -> dict:
             ),
         }
     err = _error(exc, "message")
-    return {k: v for k, v in err.items() if k in ("error", "retryable", "message", "retry_after_seconds", "status_code")}
+    return {
+        k: v
+        for k, v in err.items()
+        if k in ("error", "retryable", "message", "retry_after_seconds", "status_code")
+    }
 
 
 @tool(
@@ -709,12 +743,15 @@ async def mail_move(params: MoveEmailsInput, context: dict) -> dict:
     ids, invalid, duplicates = _clean_ids(params.message_ids)
     if invalid:
         return invalid_arguments(
-            "Ids de message invalides : " + ", ".join(repr(i) for i in invalid[:5])
+            "Ids de message invalides : "
+            + ", ".join(repr(i) for i in invalid[:5])
             + ". Les reprendre tels quels du champ id de mail_search / mail_list_recent.",
             invalid_ids=invalid[:MAX_MOVE_MESSAGES],
         )
     if _folder_key(destination) == "all":
-        return invalid_arguments("destination « all » : donner un dossier précis (archive, 'Parent/Enfant'…).")
+        return invalid_arguments(
+            "destination « all » : donner un dossier précis (archive, 'Parent/Enfant'…)."
+        )
     if _forbidden_destination(destination):
         return _refused(destination)
 
@@ -750,7 +787,9 @@ async def mail_move(params: MoveEmailsInput, context: dict) -> dict:
                 continue
             try:
                 moved = await _post(
-                    client, token, f"/me/messages/{urllib.parse.quote(mid, safe='')}/move",
+                    client,
+                    token,
+                    f"/me/messages/{urllib.parse.quote(mid, safe='')}/move",
                     {"destinationId": folder["id"]},
                 )
             except GraphError as exc:
@@ -768,12 +807,14 @@ async def mail_move(params: MoveEmailsInput, context: dict) -> dict:
                         ),
                     }
                 continue
-            results.append({
-                "old_id": mid,
-                "ok": True,
-                "new_id": (moved or {}).get("id", ""),
-                "subject": (moved or {}).get("subject", ""),
-            })
+            results.append(
+                {
+                    "old_id": mid,
+                    "ok": True,
+                    "new_id": (moved or {}).get("id", ""),
+                    "subject": (moved or {}).get("subject", ""),
+                }
+            )
 
     moved_count = sum(1 for r in results if r["ok"])
     out: dict[str, Any] = {

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import unquote as _unquote_chat_id
 
 # Graph API object IDs are alphanumeric with hyphens, underscores, dots,
 # equals, plus, and forward-slash (base64 segments).
@@ -50,13 +51,11 @@ def validate_task_status(value: str) -> str:
     return value
 
 
-# patched: intrabot chat ids
+# fork: validateur dédié aux ids de chat Teams (issue amont #71).
 # Teams chat ids: « 19:<hex>@thread.v2 », « 19:<guid>_<guid>@unq.gbl.spaces »,
 # « 19:meeting_<base64>@thread.v2 », « 48:notes » (conversation avec soi-même).
 # Un id recopié d'un lien Teams arrive encodé (19%3A…%40thread.v2) : décodé une
 # fois, puis validé comme les autres.
-from urllib.parse import unquote as _unquote_chat_id
-
 _CHAT_ID_RE = re.compile(r"^[0-9]+:[A-Za-z0-9\-_.=@:]+$")
 
 

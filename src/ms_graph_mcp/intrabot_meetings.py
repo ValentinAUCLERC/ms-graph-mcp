@@ -321,9 +321,19 @@ def recap_without_meeting(recap: dict[str, str]) -> dict:
         found["recording"] = name_path.rsplit("/", 1)[-1]
         # « ?web=1 » (mis par Teams) ouvre la vidéo dans le navigateur plutôt que de la télécharger.
         found["recording_url"] = urllib.parse.urlunsplit(
-            (parsed.scheme, parsed.netloc, urllib.parse.quote(name_path, safe="/"), parsed.query, "")
+            (
+                parsed.scheme,
+                parsed.netloc,
+                urllib.parse.quote(name_path, safe="/"),
+                parsed.query,
+                "",
+            )
         )
-    for key, field in (("driveId", "drive_id"), ("driveItemId", "item_id"), ("threadId", "chat_id")):
+    for key, field in (
+        ("driveId", "drive_id"),
+        ("driveItemId", "item_id"),
+        ("threadId", "chat_id"),
+    ):
         if recap.get(key):
             found[field] = recap[key]
     where = {
@@ -513,7 +523,9 @@ def compact_turns(cues: list[Cue]) -> list[str]:
             cur is not None
             and cue.speaker == cur.speaker
             and len(cur.text) < TURN_MAX_CHARS
-            and (cue.start is None or cur.start is None or cue.start - cur.start < TURN_SPLIT_SECONDS)
+            and (
+                cue.start is None or cur.start is None or cue.start - cur.start < TURN_SPLIT_SECONDS
+            )
         ):
             cur.text = f"{cur.text} {cue.text}"
         else:
@@ -606,7 +618,8 @@ def _parse_day(value: str, default: date) -> date | None:
 def _people(event: dict) -> tuple[str, list[str]]:
     organizer = ((event.get("organizer") or {}).get("emailAddress") or {}).get("name", "")
     attendees = [
-        (a.get("emailAddress") or {}).get("name", "") or (a.get("emailAddress") or {}).get("address", "")
+        (a.get("emailAddress") or {}).get("name", "")
+        or (a.get("emailAddress") or {}).get("address", "")
         for a in event.get("attendees") or []
     ]
     return organizer, [a for a in attendees if a]
@@ -636,7 +649,9 @@ async def meetings_list_with_transcripts(params: ListMeetingsInput, context: dic
     if (last - first).days > 92:
         return invalid_arguments("Fenêtre limitée à 92 jours : resserrer start_date/end_date.")
     window_start = datetime.combine(first, datetime.min.time(), LOCAL_TZ).astimezone(UTC)
-    window_end = datetime.combine(last + timedelta(days=1), datetime.min.time(), LOCAL_TZ).astimezone(UTC)
+    window_end = datetime.combine(
+        last + timedelta(days=1), datetime.min.time(), LOCAL_TZ
+    ).astimezone(UTC)
     try:
         data = await _get(
             token,
@@ -745,7 +760,9 @@ class GetTranscriptInput(BaseModel):
         ),
     )
     offset: int = Field(
-        0, ge=0, description="Position de lecture : 0, puis la valeur next_offset du résultat précédent."
+        0,
+        ge=0,
+        description="Position de lecture : 0, puis la valeur next_offset du résultat précédent.",
     )
 
 
@@ -885,7 +902,8 @@ async def meetings_get_transcript(params: GetTranscriptInput, context: dict) -> 
     chunk, next_offset = page(full, params.offset)
     first_started = parse_graph_datetime(picked[0].get("createdDateTime", ""))
     last_start = max(
-        ((c.end if c.end is not None else c.start) for c in all_cues if c.start is not None), default=None
+        ((c.end if c.end is not None else c.start) for c in all_cues if c.start is not None),
+        default=None,
     )
     out: dict[str, Any] = {
         **meta,

@@ -144,13 +144,20 @@ def stream_link(web_url: str, seconds: float) -> str:
     """Lien qui ouvre l'enregistrement dans Stream à ``seconds`` (paramètre ``nav``, même
     contenu que « Copier le lien à l'heure actuelle » de Stream). Miroir : apps/web
     ``streamLink``."""
-    nav = base64.b64encode(json.dumps({
-        "referralInfo": {
-            "referralApp": "StreamWebApp", "referralView": "ShareDialog-Link",
-            "referralAppPlatform": "Web", "referralMode": "view",
-        },
-        "playbackOptions": {"startTimeInSeconds": max(0, int(seconds))},
-    }, separators=(",", ":")).encode()).decode()
+    nav = base64.b64encode(
+        json.dumps(
+            {
+                "referralInfo": {
+                    "referralApp": "StreamWebApp",
+                    "referralView": "ShareDialog-Link",
+                    "referralAppPlatform": "Web",
+                    "referralMode": "view",
+                },
+                "playbackOptions": {"startTimeInSeconds": max(0, int(seconds))},
+            },
+            separators=(",", ":"),
+        ).encode()
+    ).decode()
     page = stream_page(web_url)
     sep = "&" if "?" in page else "?"
     return f"{page}{sep}nav={urllib.parse.quote(nav, safe='')}"
@@ -231,7 +238,9 @@ class RangeReader(io.RawIOBase):
         start = index * self._block
         end = start + self._block - 1
         # En flux : si le serveur ignore Range (200), on ne lit pas les ~400 Mo de la vidéo.
-        with self._client.stream("GET", self._url, headers={"Range": f"bytes={start}-{end}"}) as resp:
+        with self._client.stream(
+            "GET", self._url, headers={"Range": f"bytes={start}-{end}"}
+        ) as resp:
             if resp.status_code == 206:
                 data = resp.read()
                 total = resp.headers.get("Content-Range", "").rsplit("/", 1)[-1]
@@ -275,8 +284,12 @@ class RangeReader(io.RawIOBase):
 
 
 def extract_frames(
-    source: Any, targets: list[float], width: int = FRAME_WIDTH, *,
-    quality: int = FRAME_JPEG_QUALITY, deadline: float | None = None,
+    source: Any,
+    targets: list[float],
+    width: int = FRAME_WIDTH,
+    *,
+    quality: int = FRAME_JPEG_QUALITY,
+    deadline: float | None = None,
 ) -> list[dict]:
     """Une image JPEG par repère (secondes depuis le début de la vidéo).
 
@@ -381,7 +394,10 @@ _OCR_CACHE = _TtlCache(FRAME_CACHE_TTL, max_items=OCR_CACHE_MAX)
 
 
 def _grab_frames(
-    video_key: tuple[str, int], url: str, targets: list[float], deadline: float,
+    video_key: tuple[str, int],
+    url: str,
+    targets: list[float],
+    deadline: float,
 ) -> tuple[list[dict], int, int, str]:
     """Images des repères (JPEG CACHE_JPEG_QUALITY, taille native) : cache, sinon vidéo.
 
@@ -399,7 +415,10 @@ def _grab_frames(
     if missing:
         try:
             frames, downloaded = _frames_from_url(
-                url, [k[-1] for k in missing], quality=CACHE_JPEG_QUALITY, deadline=deadline,
+                url,
+                [k[-1] for k in missing],
+                quality=CACHE_JPEG_QUALITY,
+                deadline=deadline,
             )
         except Exception as exc:  # noqa: BLE001 — les images du cache restent utilisables
             frames, error = [], f"{type(exc).__name__}: {exc}"
@@ -407,7 +426,9 @@ def _grab_frames(
             found[key] = frame
             if frame.get("jpeg"):
                 _FRAME_CACHE.put(key, frame, len(frame["jpeg"]))
-    out = [found.get(k) or {"at": k[-1], "error": error[:160] or "image non extraite"} for k in keys]
+    out = [
+        found.get(k) or {"at": k[-1], "error": error[:160] or "image non extraite"} for k in keys
+    ]
     return out, downloaded, hits, error
 
 
@@ -424,7 +445,9 @@ async def _post(token: str, path: str, body: dict) -> dict:
             err = resp.json().get("error") or {}
         except ValueError:
             pass
-        raise mt.GraphError(resp.status_code, err.get("code", ""), "", (err.get("message") or "")[:300])
+        raise mt.GraphError(
+            resp.status_code, err.get("code", ""), "", (err.get("message") or "")[:300]
+        )
     return resp.json() if resp.content else {}
 
 
@@ -455,7 +478,10 @@ async def _search_recordings(token: str, subject: str) -> list[dict]:
 
 
 def pick_recording_file(
-    items: list[dict], subject: str, start: datetime | None, end: datetime | None,
+    items: list[dict],
+    subject: str,
+    start: datetime | None,
+    end: datetime | None,
     recorded_at: datetime | None = None,
 ) -> dict | None:
     """Le fichier de l'occurrence : nom proche du titre, créé dans la fenêtre de la
@@ -465,7 +491,11 @@ def pick_recording_file(
     best, best_key = None, None
     for it in items:
         created = mt.parse_graph_datetime(it.get("createdDateTime", ""))
-        if start and created and not (start - FILE_BEFORE <= created <= (end or start) + FILE_AFTER_END):
+        if (
+            start
+            and created
+            and not (start - FILE_BEFORE <= created <= (end or start) + FILE_AFTER_END)
+        ):
             continue
         name_words = set(_words(it.get("name", "")))
         overlap = len(wanted & name_words) / (len(wanted) or 1)
@@ -478,10 +508,14 @@ def pick_recording_file(
     return best
 
 
-async def _recording_started(token: str, meeting_id: str, start: datetime | None, end: datetime | None) -> datetime | None:
+async def _recording_started(
+    token: str, meeting_id: str, start: datetime | None, end: datetime | None
+) -> datetime | None:
     """Début de l'enregistrement (API des enregistrements) ; None sans le droit."""
     try:
-        data = await mt._get(token, f"/me/onlineMeetings/{urllib.parse.quote(meeting_id, safe='')}/recordings")
+        data = await mt._get(
+            token, f"/me/onlineMeetings/{urllib.parse.quote(meeting_id, safe='')}/recordings"
+        )
     except mt.GraphError:
         return None
     items = sorted(data.get("value") or [], key=lambda r: r.get("createdDateTime") or "")
@@ -497,7 +531,11 @@ async def _download_url(token: str, base: str) -> tuple[str, int | None]:
         async with client.stream("GET", f"{mt.GRAPH}{base}/content", headers=headers) as resp:
             if resp.status_code in (301, 302, 303, 307, 308):
                 location = resp.headers.get("location", "")
-                return (location, None) if _host_ok(location, _DOWNLOAD_HOSTS) else ("", resp.status_code)
+                return (
+                    (location, None)
+                    if _host_ok(location, _DOWNLOAD_HOSTS)
+                    else ("", resp.status_code)
+                )
             return "", resp.status_code
 
 
@@ -535,7 +573,8 @@ class FrameRequest(BaseModel):
 
 class GetRecordingInput(BaseModel):
     event_id: str = Field(
-        "", description="event_id renvoyé par meetings_list_with_transcripts (à privilégier pour une réunion du calendrier)."
+        "",
+        description="event_id renvoyé par meetings_list_with_transcripts (à privilégier pour une réunion du calendrier).",
     )
     join_url: str = Field("", description="Sinon : lien Teams de la réunion.")
     drive_id: str = Field(
@@ -547,7 +586,9 @@ class GetRecordingInput(BaseModel):
             "fichiers. Prioritaire sur event_id et join_url."
         ),
     )
-    item_id: str = Field("", description="Avec drive_id : identifiant du fichier vidéo (ex. 01ABC…).")
+    item_id: str = Field(
+        "", description="Avec drive_id : identifiant du fichier vidéo (ex. 01ABC…)."
+    )
     at: list[str] = Field(
         default_factory=list,
         description=(
@@ -601,7 +642,9 @@ def _inline_refs(schema: dict[str, Any]) -> dict[str, Any]:
                 rest = {k: v for k, v in node.items() if k != "$ref"}
                 return walk({**defs[ref.rsplit("/", 1)[-1]], **rest})
             # « title » texte = titre généré par pydantic ; une propriété nommée title est un objet.
-            return {k: walk(v) for k, v in node.items() if not (k == "title" and isinstance(v, str))}
+            return {
+                k: walk(v) for k, v in node.items() if not (k == "title" and isinstance(v, str))
+            }
         if isinstance(node, list):
             return [walk(v) for v in node]
         return node
@@ -625,7 +668,9 @@ def _item_path(drive_id: str, item_id: str) -> str:
     return f"/drives/{urllib.parse.quote(drive_id, safe='')}/items/{urllib.parse.quote(item_id, safe='')}"
 
 
-async def _meeting_video(token: str, event_id: str, join_url: str, with_stamps: bool) -> _Video | dict:
+async def _meeting_video(
+    token: str, event_id: str, join_url: str, with_stamps: bool
+) -> _Video | dict:
     """Réunion (event_id / join_url) : titre et créneau, puis recherche du MP4 de l'occurrence."""
     subject, start, end = "", None, None
     if event_id:
@@ -645,16 +690,23 @@ async def _meeting_video(token: str, event_id: str, join_url: str, with_stamps: 
     transcript_started = recorded_at = None
     if meeting_id:
         try:
-            transcripts = mt.pick_transcripts(await mt._list_transcripts(token, meeting_id), start, end)
+            transcripts = mt.pick_transcripts(
+                await mt._list_transcripts(token, meeting_id), start, end
+            )
             if transcripts:
-                transcript_started = mt.parse_graph_datetime(transcripts[0].get("createdDateTime", ""))
+                transcript_started = mt.parse_graph_datetime(
+                    transcripts[0].get("createdDateTime", "")
+                )
         except mt.GraphError:
             pass
         recorded_at = await _recording_started(token, meeting_id, start, end)
         if not subject:
             try:
-                om = await mt._get(token, f"/me/onlineMeetings/{urllib.parse.quote(meeting_id, safe='')}",
-                                   params={"$select": "subject,startDateTime,endDateTime"})
+                om = await mt._get(
+                    token,
+                    f"/me/onlineMeetings/{urllib.parse.quote(meeting_id, safe='')}",
+                    params={"$select": "subject,startDateTime,endDateTime"},
+                )
                 subject = om.get("subject") or ""
                 start = start or mt.parse_graph_datetime(om.get("startDateTime", ""))
             except mt.GraphError:
@@ -663,7 +715,9 @@ async def _meeting_video(token: str, event_id: str, join_url: str, with_stamps: 
         return invalid_arguments("Titre de la réunion introuvable : passer par event_id.")
 
     try:
-        found = pick_recording_file(await _search_recordings(token, subject), subject, start, end, recorded_at)
+        found = pick_recording_file(
+            await _search_recordings(token, subject), subject, start, end, recorded_at
+        )
     except mt.GraphError as exc:
         return mt._error(exc, "event")
     if not found:
@@ -681,7 +735,8 @@ async def _meeting_video(token: str, event_id: str, join_url: str, with_stamps: 
     base = _item_path((found.get("parentReference") or {}).get("driveId", ""), found.get("id", ""))
     try:
         item = await mt._get(
-            token, base,
+            token,
+            base,
             params={"$select": "id,name,webUrl,size,video,createdDateTime"},
         )
     except mt.GraphError as exc:
@@ -696,7 +751,9 @@ async def _meeting_video(token: str, event_id: str, join_url: str, with_stamps: 
             "Début de l'enregistrement inconnu (droit OnlineMeetingRecording.Read.All absent) : "
             "repères supposés alignés sur la transcription."
         )
-    return _Video(subject, base, item, item.get("webUrl") or found.get("webUrl") or "", shift, notes)
+    return _Video(
+        subject, base, item, item.get("webUrl") or found.get("webUrl") or "", shift, notes
+    )
 
 
 def _file_error(exc: mt.GraphError) -> dict:
@@ -728,7 +785,8 @@ async def _file_video(token: str, drive_id: str, item_id: str) -> _Video | dict:
     base = _item_path(drive_id, item_id)
     try:
         item = await mt._get(
-            token, base,
+            token,
+            base,
             params={"$select": "id,name,webUrl,size,video,file,folder,createdDateTime"},
         )
     except mt.GraphError as exc:
@@ -841,7 +899,11 @@ async def meetings_get_recording(params: GetRecordingInput, context: dict) -> di
         taken = {clean(f.at) for f in params.frames}
         wanted += [(raw, [], []) for raw in params.at if clean(raw) not in taken]
     else:  # preview : repères de at puis de frames, sans doublon ; highlight et crop attendront
-        wanted = list({clean(raw): (raw, [], []) for raw in [*params.at, *(f.at for f in params.frames)]}.values())
+        wanted = list(
+            {
+                clean(raw): (raw, [], []) for raw in [*params.at, *(f.at for f in params.frames)]
+            }.values()
+        )
     shots: list[_Shot] = []
     for raw, highlight, crop in wanted[:MAX_FRAMES]:
         sec = parse_stamp(raw)
@@ -856,7 +918,9 @@ async def meetings_get_recording(params: GetRecordingInput, context: dict) -> di
             )
         box = None
         if crop:
-            ok = len(crop) == 4 and 0 <= crop[0] < crop[2] <= 1000 and 0 <= crop[1] < crop[3] <= 1000
+            ok = (
+                len(crop) == 4 and 0 <= crop[0] < crop[2] <= 1000 and 0 <= crop[1] < crop[3] <= 1000
+            )
             if not ok or crop[2] - crop[0] < 50 or crop[3] - crop[1] < 50:
                 return invalid_arguments(
                     f"crop invalide au repère {label} : [x0, y0, x1, y1] en millièmes de l'image "
@@ -874,7 +938,9 @@ async def meetings_get_recording(params: GetRecordingInput, context: dict) -> di
         return video
     if mode == "preview" and any(f.highlight or f.crop for f in params.frames):
         video.notes.append("preview : highlight et crop ne servent qu'à l'appel final avec frames.")
-    return await _video_result(token, video, shots, ignored, mode=mode, trim=trim, deadline=deadline)
+    return await _video_result(
+        token, video, shots, ignored, mode=mode, trim=trim, deadline=deadline
+    )
 
 
 def _jpeg(img: Any, quality: int) -> bytes:
@@ -883,7 +949,9 @@ def _jpeg(img: Any, quality: int) -> bytes:
     return buf.getvalue()
 
 
-def _ocr_cached(key: tuple, img: Any, rect: tuple, deadline: float, invert: bool = False) -> tuple[list | None, str]:
+def _ocr_cached(
+    key: tuple, img: Any, rect: tuple, deadline: float, invert: bool = False
+) -> tuple[list | None, str]:
     """Mots lus sur ``img`` (cache 10 min) ; (None, raison) si tesseract n'a pas pu lire."""
     from ms_graph_mcp import intrabot_captures as cap
 
@@ -902,7 +970,9 @@ def _ocr_cached(key: tuple, img: Any, rect: tuple, deadline: float, invert: bool
     return words, ""
 
 
-def _highlight(img: Any, key: tuple, rect: tuple, shot: _Shot, area: tuple | None, deadline: float) -> tuple[list, list[str], list[str]]:
+def _highlight(
+    img: Any, key: tuple, rect: tuple, shot: _Shot, area: tuple | None, deadline: float
+) -> tuple[list, list[str], list[str]]:
     """Rectangles des textes de ``shot.highlight`` : ([(numéro, rectangle)], encadrés, notes)."""
     from ms_graph_mcp import intrabot_captures as cap
 
@@ -932,13 +1002,20 @@ def _highlight(img: Any, key: tuple, rect: tuple, shot: _Shot, area: tuple | Non
         notes.append(f"highlight introuvable : « {shot.highlight[num - 1]} »{hint}")
     for num, box in found.items():
         text = shot.highlight[num - 1]
-        if area and not (box[0] >= area[0] and box[1] >= area[1] and box[2] <= area[2] and box[3] <= area[3]):
+        if area and not (
+            box[0] >= area[0] and box[1] >= area[1] and box[2] <= area[2] and box[3] <= area[3]
+        ):
             notes.append(f"« {text} » est hors du recadrage : élargir crop")
         if counts[num] > 1:
             where = "celui de la zone crop" if area else "le plus haut à gauche"
-            notes.append(f"« {text} » lu {counts[num]} fois : {where} est encadré (préciser avec crop si besoin)")
+            notes.append(
+                f"« {text} » lu {counts[num]} fois : {where} est encadré (préciser avec crop si besoin)"
+            )
     boxes = sorted(found.items())
-    labels = [f"{num}. {shot.highlight[num - 1]}" if numbered else shot.highlight[num - 1] for num, _ in boxes]
+    labels = [
+        f"{num}. {shot.highlight[num - 1]}" if numbered else shot.highlight[num - 1]
+        for num, _ in boxes
+    ]
     return [(num, box) for num, box in boxes], labels, notes
 
 
@@ -979,7 +1056,14 @@ def _render(mode: str, shot: _Shot, frame: dict, key: tuple, trim: bool, deadlin
     return {"jpeg": _jpeg(img, FRAME_JPEG_QUALITY), "audience": FRAME_AUDIENCE, "row": row}
 
 
-def _render_all(mode: str, shots: list[_Shot], frames: list[dict], keys: list[tuple], trim: bool, deadline: float) -> list[dict]:
+def _render_all(
+    mode: str,
+    shots: list[_Shot],
+    frames: list[dict],
+    keys: list[tuple],
+    trim: bool,
+    deadline: float,
+) -> list[dict]:
     """Rendu des repères en parallèle (tesseract tourne en sous-processus, Pillow libère le GIL)."""
 
     def one(args: tuple[_Shot, dict, tuple]) -> dict:
@@ -996,8 +1080,14 @@ def _render_all(mode: str, shots: list[_Shot], frames: list[dict], keys: list[tu
 
 
 async def _video_result(
-    token: str, video: _Video, shots: list[_Shot], ignored: list[str], *,
-    mode: str = "at", trim: bool = False, deadline: float | None = None,
+    token: str,
+    video: _Video,
+    shots: list[_Shot],
+    ignored: list[str],
+    *,
+    mode: str = "at",
+    trim: bool = False,
+    deadline: float | None = None,
 ) -> dict:
     """Miniature, vignettes aux repères et liens Stream : commun aux deux chemins.
 
@@ -1051,26 +1141,36 @@ async def _video_result(
         targets = [max(0.0, s.sec + shift) for s in shots]
         video_key = (base, int(item.get("size") or 0))
         keys = [(*video_key, round(t, 2)) for t in targets]
-        extract_deadline = min(time.monotonic() + FRAME_BUDGET_SECONDS, deadline - RENDER_RESERVE_SECONDS)
+        extract_deadline = min(
+            time.monotonic() + FRAME_BUDGET_SECONDS, deadline - RENDER_RESERVE_SECONDS
+        )
         grabbed, downloaded, hits, error = await asyncio.to_thread(
-            _grab_frames, video_key, download_url, targets, extract_deadline,
+            _grab_frames,
+            video_key,
+            download_url,
+            targets,
+            extract_deadline,
         )
         if error and not hits:
             notes.append(f"Vignettes indisponibles : {error}"[:200])
         else:
             if error:
                 notes.append(f"Lecture de la vidéo interrompue : {error}"[:200])
-            rendered = await asyncio.to_thread(_render_all, mode, shots, grabbed, keys, trim, deadline)
+            rendered = await asyncio.to_thread(
+                _render_all, mode, shots, grabbed, keys, trim, deadline
+            )
             for shot, frame, out in zip(shots, grabbed, rendered):
                 row: dict[str, Any] = {"at": shot.label}
                 if mode != "preview":
                     row["link"] = stream_link(web_url, shot.sec + shift) if web_url else ""
                 if out.get("jpeg"):
-                    images.append({
-                        "data": base64.b64encode(out["jpeg"]).decode(),
-                        "mimeType": "image/jpeg",
-                        "audience": list(out["audience"]),
-                    })
+                    images.append(
+                        {
+                            "data": base64.b64encode(out["jpeg"]).decode(),
+                            "mimeType": "image/jpeg",
+                            "audience": list(out["audience"]),
+                        }
+                    )
                     labels.append(f"aperçu {shot.label}" if mode == "preview" else shot.label)
                     row["image"] = len(images)
                     row.update(out["row"])
@@ -1078,16 +1178,24 @@ async def _video_result(
                     row["error"] = out.get("error") or frame.get("error", "")
                 frames_out.append(row)
             if downloaded:
-                notes.append(f"{round(downloaded / 1_048_576)} Mo lus sur {round((item.get('size') or 0) / 1_048_576)} Mo.")
+                notes.append(
+                    f"{round(downloaded / 1_048_576)} Mo lus sur {round((item.get('size') or 0) / 1_048_576)} Mo."
+                )
             elif hits:
-                notes.append("Images reprises d'un appel précédent (gardées 10 min) : vidéo non relue.")
+                notes.append(
+                    "Images reprises d'un appel précédent (gardées 10 min) : vidéo non relue."
+                )
             if trim:
                 kept = [r["at"] for r in frames_out if r.get("detoure") is False]
                 done = sum(1 for r in frames_out if r.get("detoure"))
                 if done or kept:
                     notes.append(
                         f"Interface Teams retirée sur {done} image(s)"
-                        + (f" ; image entière (écran partagé non reconnu avec certitude) : {', '.join(kept)}" if kept else "")
+                        + (
+                            f" ; image entière (écran partagé non reconnu avec certitude) : {', '.join(kept)}"
+                            if kept
+                            else ""
+                        )
                         + "."
                     )
     if shots and not frames_out:
@@ -1101,13 +1209,17 @@ async def _video_result(
         "recording": {
             "name": item.get("name", ""),
             "web_url": web_url,
-            "duration": mt.format_offset((media.get("duration") or 0) / 1000) if media.get("duration") else "",
+            "duration": mt.format_offset((media.get("duration") or 0) / 1000)
+            if media.get("duration")
+            else "",
             "created": mt.local_str(mt.parse_graph_datetime(item.get("createdDateTime", ""))),
         },
         "offset_seconds": round(shift),
         "images": labels,
         "frames": frames_out,
-        "how_to_use": {"preview": HOW_TO_USE_PREVIEW, "frames": HOW_TO_USE_FRAMES}.get(mode, HOW_TO_USE_AT),
+        "how_to_use": {"preview": HOW_TO_USE_PREVIEW, "frames": HOW_TO_USE_FRAMES}.get(
+            mode, HOW_TO_USE_AT
+        ),
     }
     if notes:
         out["notes"] = notes

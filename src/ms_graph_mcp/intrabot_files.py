@@ -41,8 +41,29 @@ _ITEM_SELECT = (
 )
 _MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024
 _TEXT_EXTENSIONS = {
-    "txt", "md", "markdown", "csv", "tsv", "json", "xml", "html", "htm", "yaml", "yml",
-    "log", "ini", "conf", "sql", "js", "ts", "py", "php", "css", "rtf", "vtt", "srt",
+    "txt",
+    "md",
+    "markdown",
+    "csv",
+    "tsv",
+    "json",
+    "xml",
+    "html",
+    "htm",
+    "yaml",
+    "yml",
+    "log",
+    "ini",
+    "conf",
+    "sql",
+    "js",
+    "ts",
+    "py",
+    "php",
+    "css",
+    "rtf",
+    "vtt",
+    "srt",
 }
 _OFFICE_EXTENSIONS = {"docx", "docm", "pptx", "pptm", "xlsx", "xlsm"}
 
@@ -89,7 +110,9 @@ async def _http(
             detail = resp.text[:200]
         retry_after = resp.headers.get("Retry-After")
         raise GraphHttpError(
-            resp.status_code, detail, float(retry_after) if retry_after and retry_after.isdigit() else None
+            resp.status_code,
+            detail,
+            float(retry_after) if retry_after and retry_after.isdigit() else None,
         )
     if raw:
         return resp
@@ -325,7 +348,9 @@ async def _resolve_by_path(token: str, host: str, server_path: str) -> dict:
     """Site → bibliothèque dont la webUrl préfixe le chemin → item par chemin relatif."""
     site_path = _site_path(server_path)
     site = await _http(
-        token, "GET", f"/sites/{host}:{urllib.parse.quote(site_path)}" if site_path else f"/sites/{host}",
+        token,
+        "GET",
+        f"/sites/{host}:{urllib.parse.quote(site_path)}" if site_path else f"/sites/{host}",
         params={"$select": "id,webUrl"},
     )
     drives = await _http(
@@ -341,7 +366,7 @@ async def _resolve_by_path(token: str, host: str, server_path: str) -> dict:
     if best is None:
         raise GraphHttpError(404, "bibliothèque introuvable pour ce chemin")
     # target est en minuscules pour la comparaison : découper l'URL d'origine.
-    rest = f"https://{host}{server_path}".rstrip("/")[best[0]:].strip("/")
+    rest = f"https://{host}{server_path}".rstrip("/")[best[0] :].strip("/")
     drive_id = best[1]["id"]
     path = f"/drives/{drive_id}/root" + (f":/{urllib.parse.quote(rest)}" if rest else "")
     return await _http(token, "GET", path, params={"$select": _ITEM_SELECT})
@@ -372,8 +397,9 @@ async def files_resolve_url(params: ResolveUrlInput, context: dict) -> dict:
 
     if loop := _loop_ids(url):
         try:
-            item = await _http(token, "GET", f"/drives/{loop[0]}/items/{loop[1]}",
-                               params={"$select": _ITEM_SELECT})
+            item = await _http(
+                token, "GET", f"/drives/{loop[0]}/items/{loop[1]}", params={"$select": _ITEM_SELECT}
+            )
             method = "loop"
         except GraphHttpError as exc:
             return _error(exc, "La page Loop")
@@ -392,8 +418,12 @@ async def files_resolve_url(params: ResolveUrlInput, context: dict) -> dict:
             try:
                 # Pas de « Prefer: redeemSharingLink » : on lit avec les droits
                 # existants de l'utilisateur, on n'en acquiert pas via le lien.
-                item = await _http(token, "GET", f"/shares/{_share_id(candidate)}/driveItem",
-                                   params={"$select": _ITEM_SELECT})
+                item = await _http(
+                    token,
+                    "GET",
+                    f"/shares/{_share_id(candidate)}/driveItem",
+                    params={"$select": _ITEM_SELECT},
+                )
                 method = "shares"
                 break
             except GraphHttpError as exc:
@@ -441,7 +471,9 @@ async def files_resolve_url(params: ResolveUrlInput, context: dict) -> dict:
 
 
 class ListFolderInput(BaseModel):
-    drive_id: str = Field(description="drive_id du dossier (fourni par files_resolve_url ou files_search)")
+    drive_id: str = Field(
+        description="drive_id du dossier (fourni par files_resolve_url ou files_search)"
+    )
     item_id: str = Field(description="id du dossier")
     max_results: int = Field(100, ge=1, le=500, description="Nombre maximum d'éléments")
 
@@ -463,7 +495,9 @@ async def files_list_folder(params: ListFolderInput, context: dict) -> dict:
         )
     except GraphHttpError as exc:
         if exc.status == 400:
-            return invalid_arguments("Cet élément n'est pas un dossier, ou les identifiants sont invalides.")
+            return invalid_arguments(
+                "Cet élément n'est pas un dossier, ou les identifiants sont invalides."
+            )
         return _error(exc, "Le dossier")
     return {"returned": len(children), "truncated": truncated, "children": children}
 
@@ -478,7 +512,9 @@ class GetFileContentInput(BaseModel):
     max_chars: int = Field(12000, ge=500, le=20000, description="Nombre de caractères à renvoyer")
 
 
-def _xml_texts(data: bytes, para_tag: str, text_tag: str, extra: dict[str, str] | None = None) -> list[str]:
+def _xml_texts(
+    data: bytes, para_tag: str, text_tag: str, extra: dict[str, str] | None = None
+) -> list[str]:
     root = ET.fromstring(data)
     lines: list[str] = []
     for para in root.iter(para_tag):
@@ -509,11 +545,17 @@ def extract_office_text(data: bytes, ext: str) -> str:
         names = zf.namelist()
         if ext.startswith("doc"):
             return "\n".join(
-                _xml_texts(zf.read("word/document.xml"), f"{W}p", f"{W}t",
-                           {f"{W}tab": "\t", f"{W}br": "\n"})
+                _xml_texts(
+                    zf.read("word/document.xml"),
+                    f"{W}p",
+                    f"{W}t",
+                    {f"{W}tab": "\t", f"{W}br": "\n"},
+                )
             )
         if ext.startswith("ppt"):
-            slides = sorted((n for n in names if re.match(r"ppt/slides/slide\d+\.xml$", n)), key=_natural)
+            slides = sorted(
+                (n for n in names if re.match(r"ppt/slides/slide\d+\.xml$", n)), key=_natural
+            )
             blocks = []
             for i, name in enumerate(slides, 1):
                 lines = _xml_texts(zf.read(name), f"{A}p", f"{A}t")
@@ -524,10 +566,14 @@ def extract_office_text(data: bytes, ext: str) -> str:
         if "xl/sharedStrings.xml" in names:
             for si in ET.fromstring(zf.read("xl/sharedStrings.xml")).iter(f"{S}si"):
                 shared.append("".join(t.text or "" for t in si.iter(f"{S}t")))
-        sheet_names = [
-            s.get("name", "") for s in ET.fromstring(zf.read("xl/workbook.xml")).iter(f"{S}sheet")
-        ] if "xl/workbook.xml" in names else []
-        sheets = sorted((n for n in names if re.match(r"xl/worksheets/sheet\d+\.xml$", n)), key=_natural)
+        sheet_names = (
+            [s.get("name", "") for s in ET.fromstring(zf.read("xl/workbook.xml")).iter(f"{S}sheet")]
+            if "xl/workbook.xml" in names
+            else []
+        )
+        sheets = sorted(
+            (n for n in names if re.match(r"xl/worksheets/sheet\d+\.xml$", n)), key=_natural
+        )
         blocks = []
         for i, name in enumerate(sheets):
             rows = []
@@ -595,37 +641,57 @@ async def files_get_content(params: GetFileContentInput, context: dict) -> dict:
     mime = ((meta.get("file") or {}).get("mimeType") or "").lower()
     is_text = ext in _TEXT_EXTENSIONS or mime.startswith("text/") or "json" in mime
     if not is_text and ext not in _OFFICE_EXTENSIONS:
-        reason = "les pages Loop ne sont pas lisibles via Graph en délégué" if ext == "loop" \
+        reason = (
+            "les pages Loop ne sont pas lisibles via Graph en délégué"
+            if ext == "loop"
             else f"l'extraction de texte n'est pas disponible pour le format « {ext or mime or 'inconnu'} »"
-        return {**info, "content": None, "unsupported": True,
-                "message": f"Contenu non lu : {reason}. Proposer à l'utilisateur d'ouvrir le lien."}
+        )
+        return {
+            **info,
+            "content": None,
+            "unsupported": True,
+            "message": f"Contenu non lu : {reason}. Proposer à l'utilisateur d'ouvrir le lien.",
+        }
     if (meta.get("size") or 0) > _MAX_DOWNLOAD_BYTES:
-        return {**info, "content": None, "unsupported": True,
-                "message": "Fichier trop volumineux pour être lu ici (> 25 Mo)."}
+        return {
+            **info,
+            "content": None,
+            "unsupported": True,
+            "message": "Fichier trop volumineux pour être lu ici (> 25 Mo).",
+        }
 
     try:
         resp = await _http(token, "GET", f"{base}/content", raw=True)
     except GraphHttpError as exc:
         return _error(exc, "Le contenu du fichier")
     try:
-        text = extract_office_text(resp.content, ext) if ext in _OFFICE_EXTENSIONS \
+        text = (
+            extract_office_text(resp.content, ext)
+            if ext in _OFFICE_EXTENSIONS
             else _decode_text(resp.content)
+        )
     except (zipfile.BadZipFile, KeyError, ET.ParseError):
-        return {**info, "content": None, "unsupported": True,
-                "message": "Le fichier Office est illisible (protégé ou corrompu)."}
+        return {
+            **info,
+            "content": None,
+            "unsupported": True,
+            "message": "Le fichier Office est illisible (protégé ou corrompu).",
+        }
 
     total = len(text)
     start = min(params.offset, total)
-    chunk = text[start:start + params.max_chars]
+    chunk = text[start : start + params.max_chars]
     end = start + len(chunk)
-    info.update({
-        "total_chars": total,
-        "offset": start,
-        "returned_chars": len(chunk),
-        "truncated": end < total,
-        "next_offset": end if end < total else None,
-        "content": chunk,
-    })
+    info.update(
+        {
+            "total_chars": total,
+            "offset": start,
+            "returned_chars": len(chunk),
+            "truncated": end < total,
+            "next_offset": end if end < total else None,
+            "content": chunk,
+        }
+    )
     if end < total:
         info["hint"] = f"Lu {end}/{total} caractères : rappeler avec offset={end} pour la suite."
     return info

@@ -29,8 +29,16 @@ from ms_graph_mcp.tooling import get_registry
 CTX = {"access_token": "tok"}
 GRAPH = "https://graph.microsoft.com/v1.0"
 SLIM_FIELDS = {
-    "id", "subject", "from_email", "from_name", "date", "snippet", "importance", "flagged",
-    "conversation_id", "web_link",
+    "id",
+    "subject",
+    "from_email",
+    "from_name",
+    "date",
+    "snippet",
+    "importance",
+    "flagged",
+    "conversation_id",
+    "web_link",
 }
 # Ids au format Graph (base64 : « = », « + », « / ») pour vérifier l'encodage du chemin.
 ID_NOTIF = "AAMkADNotif+x/1AAA="
@@ -66,9 +74,21 @@ class FakeMailbox:
         self.well_known: dict[str, str] = {}
         self.search_status: int | None = None
 
-    def add(self, fid: str, name: str, parent: str | None = None, *, well_known: str = "",
-            messages: tuple[dict, ...] = ()) -> None:
-        self.folders[fid] = {"id": fid, "displayName": name, "children": [], "messages": list(messages)}
+    def add(
+        self,
+        fid: str,
+        name: str,
+        parent: str | None = None,
+        *,
+        well_known: str = "",
+        messages: tuple[dict, ...] = (),
+    ) -> None:
+        self.folders[fid] = {
+            "id": fid,
+            "displayName": name,
+            "children": [],
+            "messages": list(messages),
+        }
         (self.folders[parent]["children"] if parent else self.root).append(fid)
         if well_known:
             self.well_known[well_known] = fid
@@ -83,7 +103,7 @@ class FakeMailbox:
         size = min(int(q.get("$top", "10")), self.page_size)
         chunk = [
             {"id": self.folders[i]["id"], "displayName": self.folders[i]["displayName"]}
-            for i in ids[skip:skip + size]
+            for i in ids[skip : skip + size]
         ]
         out: dict = {"value": chunk}
         if skip + size < len(ids):
@@ -93,8 +113,11 @@ class FakeMailbox:
 
     def _search(self, messages: list[dict], q: dict) -> httpx.Response:
         if self.search_status:
-            return httpx.Response(self.search_status, headers={"Retry-After": "3"},
-                                  json={"error": {"code": "ErrorX", "message": "refusé"}})
+            return httpx.Response(
+                self.search_status,
+                headers={"Retry-After": "3"},
+                json={"error": {"code": "ErrorX", "message": "refusé"}},
+            )
         term = q["$search"]
         assert term.startswith('"') and term.endswith('"'), term
         word = term[1:-1].lower()
@@ -111,7 +134,9 @@ class FakeMailbox:
         if hit := re.fullmatch(r"/me/mailFolders/([^/]+)/(childFolders|messages)", raw_path):
             fid = self._folder(hit.group(1))
             if fid is None:
-                return httpx.Response(404, json={"error": {"code": "ErrorItemNotFound", "message": "nope"}})
+                return httpx.Response(
+                    404, json={"error": {"code": "ErrorItemNotFound", "message": "nope"}}
+                )
             if hit.group(2) == "childFolders":
                 return self._page(self.folders[fid]["children"], q, raw_path)
             return self._search(self.folders[fid]["messages"], q)
@@ -119,7 +144,9 @@ class FakeMailbox:
             deleted = self.well_known.get("deleteditems")
             pool = [x for fid, f in self.folders.items() if fid != deleted for x in f["messages"]]
             return self._search(pool, q)
-        return httpx.Response(404, json={"error": {"code": "ResourceNotFound", "message": raw_path}})
+        return httpx.Response(
+            404, json={"error": {"code": "ResourceNotFound", "message": raw_path}}
+        )
 
     def install(self) -> None:
         transport = httpx.MockTransport(self.handler)
@@ -132,18 +159,51 @@ class FakeMailbox:
 def mailbox(page_size: int = 2) -> FakeMailbox:
     """Boîte type : 7 dossiers de premier niveau (4 pages de 2), Notifications/Bruit en dernier."""
     box = FakeMailbox(page_size)
-    box.add(ID_INBOX, "Boîte de réception", well_known="inbox",
-            messages=(mail("in-1", "Alerte build inbox", 7), mail("in-2", "Facture", 8)))
+    box.add(
+        ID_INBOX,
+        "Boîte de réception",
+        well_known="inbox",
+        messages=(mail("in-1", "Alerte build inbox", 7), mail("in-2", "Facture", 8)),
+    )
     box.add(ID_CLIENTS, "Clients", ID_INBOX, messages=(mail("cl-1", "Alerte client", 7),))
-    box.add("AAMkADSent=", "Éléments envoyés", well_known="sentitems", messages=(mail("se-1", "Alerte envoyée", 7),))
-    box.add("AAMkADDrafts=", "Brouillons", well_known="drafts", messages=(mail("dr-1", "Alerte brouillon", 7),))
-    box.add("AAMkADDeleted=", "Éléments supprimés", well_known="deleteditems",
-            messages=(mail("de-1", "Alerte supprimée", 9),))
-    box.add("AAMkADJunk=", "Courrier indésirable", well_known="junkemail", messages=(mail("ju-1", "Alerte spam", 7),))
-    box.add("AAMkADArchive=", "Archives", well_known="archive", messages=(mail("ar-1", "Alerte archivée", 6),))
+    box.add(
+        "AAMkADSent=",
+        "Éléments envoyés",
+        well_known="sentitems",
+        messages=(mail("se-1", "Alerte envoyée", 7),),
+    )
+    box.add(
+        "AAMkADDrafts=",
+        "Brouillons",
+        well_known="drafts",
+        messages=(mail("dr-1", "Alerte brouillon", 7),),
+    )
+    box.add(
+        "AAMkADDeleted=",
+        "Éléments supprimés",
+        well_known="deleteditems",
+        messages=(mail("de-1", "Alerte supprimée", 9),),
+    )
+    box.add(
+        "AAMkADJunk=",
+        "Courrier indésirable",
+        well_known="junkemail",
+        messages=(mail("ju-1", "Alerte spam", 7),),
+    )
+    box.add(
+        "AAMkADArchive=",
+        "Archives",
+        well_known="archive",
+        messages=(mail("ar-1", "Alerte archivée", 6),),
+    )
     box.add(ID_NOTIF, "Notifications", messages=(mail("no-1", "Alerte parent", 7),))
     box.add(ID_BUILDS, "Builds", ID_NOTIF, messages=(mail("bu-1", "Alerte build", 7),))
-    box.add(ID_BRUIT, "Bruit", ID_NOTIF, messages=tuple(mail(f"br-{d}", f"Alerte bruit {d}", d) for d in (5, 7, 6)))
+    box.add(
+        ID_BRUIT,
+        "Bruit",
+        ID_NOTIF,
+        messages=tuple(mail(f"br-{d}", f"Alerte bruit {d}", d) for d in (5, 7, 6)),
+    )
     return box
 
 
@@ -165,7 +225,9 @@ class KnownFolderTest(unittest.TestCase):
         box.install()
         res = search(folder="archive")
         self.assertEqual([x["id"] for x in res], ["ar-1"])
-        self.assertEqual(box.paths(), ["/me/mailFolders/archive/messages"])  # aucune résolution de nom
+        self.assertEqual(
+            box.paths(), ["/me/mailFolders/archive/messages"]
+        )  # aucune résolution de nom
 
     def test_known_name_ignores_case(self) -> None:
         box = mailbox()
@@ -196,9 +258,13 @@ class FolderPathTest(unittest.TestCase):
         # 7 dossiers de premier niveau en pages de 2 : 4 appels, puis les enfants, puis la recherche.
         self.assertEqual(len(box.root), 7)
         self.assertEqual(paths[:4], ["/me/mailFolders"] * 4)
-        self.assertEqual(paths[4], "/me/mailFolders/" + urllib.parse.quote(ID_NOTIF, safe="") + "/childFolders")
+        self.assertEqual(
+            paths[4], "/me/mailFolders/" + urllib.parse.quote(ID_NOTIF, safe="") + "/childFolders"
+        )
         self.assertEqual(len(paths), 4 + 1 + 1)  # Notifications n'a que 2 enfants : une page
-        self.assertEqual(paths[-1], "/me/mailFolders/" + urllib.parse.quote(ID_BRUIT, safe="") + "/messages")
+        self.assertEqual(
+            paths[-1], "/me/mailFolders/" + urllib.parse.quote(ID_BRUIT, safe="") + "/messages"
+        )
         q = query_of(box.calls[-1])
         self.assertEqual(q["$search"], '"alerte"')
         self.assertEqual(q["$select"], upstream_email._SELECT)
@@ -225,7 +291,12 @@ class FolderPathTest(unittest.TestCase):
     def test_special_characters_in_folder_names(self) -> None:
         box = mailbox()
         box.add("AAMkADRnD=", "R&D 'Clients' #1 100%")
-        box.add("AAMkADFact=", "Factures + avoirs", "AAMkADRnD=", messages=(mail("fa-1", "Alerte facture", 7),))
+        box.add(
+            "AAMkADFact=",
+            "Factures + avoirs",
+            "AAMkADRnD=",
+            messages=(mail("fa-1", "Alerte facture", 7),),
+        )
         box.install()
         res = search(folder="R&D 'Clients' #1 100%/Factures + avoirs")
         self.assertEqual([x["id"] for x in res], ["fa-1"])
@@ -240,7 +311,9 @@ class FolderPathTest(unittest.TestCase):
 class CaseTest(unittest.TestCase):
     def test_path_ignores_case(self) -> None:
         mailbox().install()
-        self.assertEqual([x["id"] for x in search(folder="notifications/BRUIT")], ["br-7", "br-6", "br-5"])
+        self.assertEqual(
+            [x["id"] for x in search(folder="notifications/BRUIT")], ["br-7", "br-6", "br-5"]
+        )
 
     def test_accented_names_ignore_case_and_unicode_form(self) -> None:
         mailbox().install()
@@ -253,7 +326,9 @@ class CaseTest(unittest.TestCase):
         box.add("AAMkADLow=", "bruit", ID_NOTIF, messages=(mail("lo-1", "Alerte minuscule", 7),))
         box.install()
         self.assertEqual([x["id"] for x in search(folder="Notifications/bruit")], ["lo-1"])
-        self.assertEqual([x["id"] for x in search(folder="Notifications/Bruit")], ["br-7", "br-6", "br-5"])
+        self.assertEqual(
+            [x["id"] for x in search(folder="Notifications/Bruit")], ["br-7", "br-6", "br-5"]
+        )
 
 
 class FolderNotFoundTest(unittest.TestCase):
@@ -266,13 +341,22 @@ class FolderNotFoundTest(unittest.TestCase):
         self.assertFalse(res["retryable"])
         self.assertEqual(
             res["available_folders"],
-            ["Archives", "Boîte de réception", "Brouillons", "Courrier indésirable", "Notifications",
-             "Éléments envoyés", "Éléments supprimés"],
+            [
+                "Archives",
+                "Boîte de réception",
+                "Brouillons",
+                "Courrier indésirable",
+                "Notifications",
+                "Éléments envoyés",
+                "Éléments supprimés",
+            ],
         )
         self.assertIn("« Inexistant »", res["message"])
         self.assertIn("« Notifications »", res["message"])
         self.assertNotIn("available_subfolders", res)
-        self.assertFalse(any(p.endswith("/messages") for p in box.paths()))  # pas de recherche lancée
+        self.assertFalse(
+            any(p.endswith("/messages") for p in box.paths())
+        )  # pas de recherche lancée
 
     def test_unknown_subfolder_lists_its_siblings(self) -> None:
         mailbox().install()
@@ -284,7 +368,11 @@ class FolderNotFoundTest(unittest.TestCase):
 
     def test_through_the_registry_like_an_mcp_call(self) -> None:
         mailbox().install()
-        res = run(get_registry().call("mail_search", json.dumps({"query": "alerte", "folder": "Nope/Bruit"}), CTX))
+        res = run(
+            get_registry().call(
+                "mail_search", json.dumps({"query": "alerte", "folder": "Nope/Bruit"}), CTX
+            )
+        )
         self.assertEqual(res["error"], "NOT_FOUND")
         json.dumps(res)  # sérialisable tel quel par server.py
 
@@ -316,12 +404,26 @@ class BackwardCompatTest(unittest.TestCase):
         real = httpx.AsyncClient
         transport = httpx.MockTransport(box.handler)
         with mock.patch.object(httpx, "AsyncClient", lambda **k: real(transport=transport, **k)):
-            return run(upstream_email.mail_search(upstream_email.SearchEmailsInput(query="alerte", **kw), CTX))
+            return run(
+                upstream_email.mail_search(
+                    upstream_email.SearchEmailsInput(query="alerte", **kw), CTX
+                )
+            )
 
     def test_same_request_and_output_as_upstream(self) -> None:
-        cases = [{}, {"folder": "inbox"}, {"folder": "Inbox"}, {"folder": "sentitems"}, {"folder": "drafts"},
-                 {"folder": "deleteditems"}, {"folder": "junkemail"}, {"folder": "all"}, {"folder": "ALL"},
-                 {"folder": "all", "max_results": 3}, {"folder": "all", "max_results": 80}]
+        cases = [
+            {},
+            {"folder": "inbox"},
+            {"folder": "Inbox"},
+            {"folder": "sentitems"},
+            {"folder": "drafts"},
+            {"folder": "deleteditems"},
+            {"folder": "junkemail"},
+            {"folder": "all"},
+            {"folder": "ALL"},
+            {"folder": "all", "max_results": 3},
+            {"folder": "all", "max_results": 80},
+        ]
         for kw in cases:
             with self.subTest(**kw):
                 box = mailbox()

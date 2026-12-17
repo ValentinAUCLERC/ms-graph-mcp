@@ -40,11 +40,16 @@ def decode_share(share: str) -> str:
 
 def item(id_: str, name: str, *, folder: bool = False, size: int = 10) -> dict:
     out = {
-        "id": id_, "name": name, "webUrl": f"{LIB}/{name}", "size": size,
+        "id": id_,
+        "name": name,
+        "webUrl": f"{LIB}/{name}",
+        "size": size,
         "parentReference": {"driveId": DRIVE, "path": f"/drives/{DRIVE}/root:/Growth Engine"},
         "lastModifiedDateTime": "2026-10-15T09:11:34Z",
     }
-    out["folder" if folder else "file"] = {"childCount": 2} if folder else {"mimeType": "text/plain"}
+    out["folder" if folder else "file"] = (
+        {"childCount": 2} if folder else {"mimeType": "text/plain"}
+    )
     return out
 
 
@@ -105,9 +110,17 @@ class ResolveUrlTests(unittest.TestCase):
             return item("FOLDER", "Growth Engine", folder=True)
 
         self.g.on("GET", "/shares/*", shares)
-        self.g.on("GET", f"/drives/{DRIVE}/items/FOLDER/children", {"value": [
-            item("F2", "b.txt"), item("D1", "03_EVENTSOFT", folder=True), item("F1", "A.txt"),
-        ]})
+        self.g.on(
+            "GET",
+            f"/drives/{DRIVE}/items/FOLDER/children",
+            {
+                "value": [
+                    item("F2", "b.txt"),
+                    item("D1", "03_EVENTSOFT", folder=True),
+                    item("F1", "A.txt"),
+                ]
+            },
+        )
         out = call(f.files_resolve_url, url=FOLDER_URL)
         self.assertEqual(seen[0], f"{LIB}/Growth%20Engine")
         self.assertTrue(out["resolved"])
@@ -117,23 +130,42 @@ class ResolveUrlTests(unittest.TestCase):
         self.assertFalse(out["children_truncated"])
 
     def test_repli_par_chemin_quand_shares_echoue(self) -> None:
-        url = FOLDER_URL.replace("Growth%20Engine", "Growth%20Engine%2F03%5FEVENTSOFT%2F01%5FPositionnement%2FPositionnement%5FEventSoft%2Etxt")
+        url = FOLDER_URL.replace(
+            "Growth%20Engine",
+            "Growth%20Engine%2F03%5FEVENTSOFT%2F01%5FPositionnement%2FPositionnement%5FEventSoft%2Etxt",
+        )
         self.g.on("GET", f"/sites/{HOST}:/sites/intrapole.fr-Marketing", {"id": "SITE"})
-        self.g.on("GET", "/sites/SITE/drives", {"value": [
-            {"id": "OTHER", "webUrl": f"https://{HOST}/sites/intrapole.fr-Marketing/Shared%20Doc"},
-            {"id": DRIVE, "webUrl": LIB},
-        ]})
-        self.g.on("GET", f"/drives/{DRIVE}/root:/Growth Engine/03_EVENTSOFT/01_Positionnement/Positionnement_EventSoft.txt",
-                  item("FILE", "Positionnement_EventSoft.txt"))
+        self.g.on(
+            "GET",
+            "/sites/SITE/drives",
+            {
+                "value": [
+                    {
+                        "id": "OTHER",
+                        "webUrl": f"https://{HOST}/sites/intrapole.fr-Marketing/Shared%20Doc",
+                    },
+                    {"id": DRIVE, "webUrl": LIB},
+                ]
+            },
+        )
+        self.g.on(
+            "GET",
+            f"/drives/{DRIVE}/root:/Growth Engine/03_EVENTSOFT/01_Positionnement/Positionnement_EventSoft.txt",
+            item("FILE", "Positionnement_EventSoft.txt"),
+        )
         out = call(f.files_resolve_url, url=url)
         self.assertEqual(out["method"], "path")
         self.assertEqual(out["item"]["id"], "FILE")
         self.assertNotIn("children", out)
 
     def test_lien_loop(self) -> None:
-        nav = base64.urlsafe_b64encode(b"s=%2Fcontentstorage%2FCSP&d=b%21LOOPDRIVE&f=01LOOPITEM").decode()
+        nav = base64.urlsafe_b64encode(
+            b"s=%2Fcontentstorage%2FCSP&d=b%21LOOPDRIVE&f=01LOOPITEM"
+        ).decode()
         inner = json.dumps({"u": f"https://{HOST}/contentstorage/CSP_x?nav={nav}"})
-        url = "https://loop.cloud.microsoft/p/" + base64.urlsafe_b64encode(inner.encode()).decode().rstrip("=")
+        url = "https://loop.cloud.microsoft/p/" + base64.urlsafe_b64encode(
+            inner.encode()
+        ).decode().rstrip("=")
         self.g.on("GET", "/drives/b!LOOPDRIVE/items/01LOOPITEM", item("01LOOPITEM", "Page.loop"))
         out = call(f.files_resolve_url, url=url)
         self.assertEqual(out["method"], "loop")
@@ -147,6 +179,7 @@ class ResolveUrlTests(unittest.TestCase):
     def test_acces_refuse(self) -> None:
         def forbidden(request):
             return httpx.Response(403, json={"error": {"message": "accessDenied"}})
+
         f._client = lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(forbidden), **kw)
         out = call(f.files_resolve_url, url=FOLDER_URL)
         self.assertEqual(out["error"], "ACCESS_DENIED")
@@ -154,11 +187,24 @@ class ResolveUrlTests(unittest.TestCase):
 
     def test_chemins_serveur(self) -> None:
         p = urllib.parse.urlparse
-        self.assertEqual(f._server_relative_path(p(FOLDER_URL)), "/sites/intrapole.fr-Marketing/Shared Documents/Growth Engine")
-        self.assertEqual(f._server_relative_path(p(f"{LIB}/Forms/AllItems.aspx")), "/sites/intrapole.fr-Marketing/Shared Documents")
-        self.assertEqual(f._server_relative_path(p(f"https://{HOST}/:w:/r/sites/X/Docs/a.docx?d=1")), "/sites/X/Docs/a.docx")
+        self.assertEqual(
+            f._server_relative_path(p(FOLDER_URL)),
+            "/sites/intrapole.fr-Marketing/Shared Documents/Growth Engine",
+        )
+        self.assertEqual(
+            f._server_relative_path(p(f"{LIB}/Forms/AllItems.aspx")),
+            "/sites/intrapole.fr-Marketing/Shared Documents",
+        )
+        self.assertEqual(
+            f._server_relative_path(p(f"https://{HOST}/:w:/r/sites/X/Docs/a.docx?d=1")),
+            "/sites/X/Docs/a.docx",
+        )
         self.assertIsNone(f._server_relative_path(p(f"https://{HOST}/:f:/s/X/EabcDEF")))
-        self.assertIsNone(f._server_relative_path(p(f"https://{HOST}/sites/X/_layouts/15/Doc.aspx?sourcedoc=%7B1%7D")))
+        self.assertIsNone(
+            f._server_relative_path(
+                p(f"https://{HOST}/sites/X/_layouts/15/Doc.aspx?sourcedoc=%7B1%7D")
+            )
+        )
 
 
 class SearchTests(unittest.TestCase):
@@ -171,12 +217,22 @@ class SearchTests(unittest.TestCase):
         def route(request):
             q = json.loads(request.content)["requests"][0]["query"]["queryString"]
             self.queries.append(q)
-            hits = [{"resource": r, "summary": "<c0>Positionnement</c0> stratégique<ddd/>"} for r in hits_for.get(q, [])]
+            hits = [
+                {"resource": r, "summary": "<c0>Positionnement</c0> stratégique<ddd/>"}
+                for r in hits_for.get(q, [])
+            ]
             return {"value": [{"hitsContainers": [{"hits": hits, "total": len(hits)}]}]}
+
         self.g.on("POST", "/search/query", route)
 
     def test_nom_de_fichier_exact(self) -> None:
-        self._search({'filename:"Positionnement_EventSoft.txt"': [item("FILE", "Positionnement_EventSoft.txt")]})
+        self._search(
+            {
+                'filename:"Positionnement_EventSoft.txt"': [
+                    item("FILE", "Positionnement_EventSoft.txt")
+                ]
+            }
+        )
         out = call(f.files_search, query="Positionnement_EventSoft.txt")
         self.assertEqual(self.queries, ['filename:"Positionnement_EventSoft.txt"'])
         self.assertEqual(out["results"][0]["excerpt"], "Positionnement stratégique")
@@ -198,8 +254,11 @@ class ContentTests(unittest.TestCase):
         meta = item("FILE", name, size=len(data))
         meta["file"] = {"mimeType": mime}
         self.g.on("GET", f"/drives/{DRIVE}/items/FILE", meta)
-        self.g.on("GET", f"/drives/{DRIVE}/items/FILE/content",
-                  httpx.Response(302, headers={"Location": "https://download.example/blob"}))
+        self.g.on(
+            "GET",
+            f"/drives/{DRIVE}/items/FILE/content",
+            httpx.Response(302, headers={"Location": "https://download.example/blob"}),
+        )
         self.g.on("DL", "/blob", data)
 
     def test_pagination_texte(self) -> None:
@@ -209,41 +268,67 @@ class ContentTests(unittest.TestCase):
         self.assertEqual(first["total_chars"], len(text))
         self.assertTrue(first["truncated"])
         self.assertEqual(first["next_offset"], 12000)
-        self.assertIsNone(self.g.download_auth, "le token ne doit pas partir vers l'hôte de téléchargement")
-        second = call(f.files_get_content, drive_id=DRIVE, item_id="FILE", offset=12000, max_chars=20000)
+        self.assertIsNone(
+            self.g.download_auth, "le token ne doit pas partir vers l'hôte de téléchargement"
+        )
+        second = call(
+            f.files_get_content, drive_id=DRIVE, item_id="FILE", offset=12000, max_chars=20000
+        )
         self.assertFalse(second["truncated"])
         self.assertIsNone(second["next_offset"])
         self.assertEqual(first["content"] + second["content"], text)
 
     def test_cp1252(self) -> None:
         self._file("vieux.csv", "Société;Montant".encode("cp1252"))
-        self.assertEqual(call(f.files_get_content, drive_id=DRIVE, item_id="FILE")["content"], "Société;Montant")
+        self.assertEqual(
+            call(f.files_get_content, drive_id=DRIVE, item_id="FILE")["content"], "Société;Montant"
+        )
 
     def test_docx(self) -> None:
         w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
-        doc = (f'<w:document {w}><w:body><w:p><w:r><w:t>Titre</w:t></w:r></w:p>'
-               '<w:p><w:r><w:t>A</w:t><w:tab/><w:t>B</w:t></w:r></w:p></w:body></w:document>')
-        self._file("cdc.docx", make_zip({"word/document.xml": doc}), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-        self.assertEqual(call(f.files_get_content, drive_id=DRIVE, item_id="FILE")["content"], "Titre\nA\tB")
+        doc = (
+            f"<w:document {w}><w:body><w:p><w:r><w:t>Titre</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>A</w:t><w:tab/><w:t>B</w:t></w:r></w:p></w:body></w:document>"
+        )
+        self._file(
+            "cdc.docx",
+            make_zip({"word/document.xml": doc}),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+        self.assertEqual(
+            call(f.files_get_content, drive_id=DRIVE, item_id="FILE")["content"], "Titre\nA\tB"
+        )
 
     def test_pptx_ordre_naturel(self) -> None:
         a = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
-        slide = lambda t: f'<p:sld xmlns:p="x" {a}><a:p><a:r><a:t>{t}</a:t></a:r></a:p></p:sld>'
-        self._file("deck.pptx", make_zip({"ppt/slides/slide10.xml": slide("dix"), "ppt/slides/slide2.xml": slide("deux")}))
+
+        def slide(t: str) -> str:
+            return f'<p:sld xmlns:p="x" {a}><a:p><a:r><a:t>{t}</a:t></a:r></a:p></p:sld>'
+
+        self._file(
+            "deck.pptx",
+            make_zip(
+                {"ppt/slides/slide10.xml": slide("dix"), "ppt/slides/slide2.xml": slide("deux")}
+            ),
+        )
         content = call(f.files_get_content, drive_id=DRIVE, item_id="FILE")["content"]
         self.assertLess(content.index("deux"), content.index("dix"))
 
     def test_xlsx(self) -> None:
         s = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
-        zipped = make_zip({
-            "xl/workbook.xml": f'<workbook {s}><sheets><sheet name="Budget"/></sheets></workbook>',
-            "xl/sharedStrings.xml": f"<sst {s}><si><t>Poste</t></si><si><t>Montant</t></si></sst>",
-            "xl/worksheets/sheet1.xml": f'<worksheet {s}><sheetData><row><c t="s"><v>0</v></c><c t="s"><v>1</v></c></row>'
-                                        '<row><c t="inlineStr"><is><t>Salle</t></is></c><c><v>1200</v></c></row></sheetData></worksheet>',
-        })
+        zipped = make_zip(
+            {
+                "xl/workbook.xml": f'<workbook {s}><sheets><sheet name="Budget"/></sheets></workbook>',
+                "xl/sharedStrings.xml": f"<sst {s}><si><t>Poste</t></si><si><t>Montant</t></si></sst>",
+                "xl/worksheets/sheet1.xml": f'<worksheet {s}><sheetData><row><c t="s"><v>0</v></c><c t="s"><v>1</v></c></row>'
+                '<row><c t="inlineStr"><is><t>Salle</t></is></c><c><v>1200</v></c></row></sheetData></worksheet>',
+            }
+        )
         self._file("budget.xlsx", zipped)
-        self.assertEqual(call(f.files_get_content, drive_id=DRIVE, item_id="FILE")["content"],
-                         "--- Feuille « Budget » ---\nPoste\tMontant\nSalle\t1200")
+        self.assertEqual(
+            call(f.files_get_content, drive_id=DRIVE, item_id="FILE")["content"],
+            "--- Feuille « Budget » ---\nPoste\tMontant\nSalle\t1200",
+        )
 
     def test_pdf_non_pris_en_charge_sans_telechargement(self) -> None:
         self._file("brochure.pdf", b"%PDF", "application/pdf")
@@ -261,7 +346,9 @@ class ContentTests(unittest.TestCase):
 class RegistryTests(unittest.TestCase):
     def test_outils_exposes_et_remplaces(self) -> None:
         names = {s.name for s in resolve_read_tools()}
-        self.assertTrue({"files_resolve_url", "files_list_folder", "files_search", "files_get_content"} <= names)
+        self.assertTrue(
+            {"files_resolve_url", "files_list_folder", "files_search", "files_get_content"} <= names
+        )
         self.assertIs(get_registry().get("files_search").fn, f.files_search)
         self.assertIs(get_registry().get("search_files").fn, f.files_search)
         self.assertIs(get_registry().get("files_get_content").fn, f.files_get_content)
@@ -269,6 +356,7 @@ class RegistryTests(unittest.TestCase):
 
     def test_resultats_en_utf8(self) -> None:
         from ms_graph_mcp.server import _success_result
+
         self.assertIn("é", _success_result({"a": "é"}).content[0].text)
 
 

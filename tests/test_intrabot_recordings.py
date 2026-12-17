@@ -18,16 +18,31 @@ import urllib.parse
 import av
 import httpx
 from PIL import Image
+from test_intrabot_meetings import (
+    CTX,
+    MEETING_ID,
+    TRANSCRIPTS,
+    FakeGraph,
+    event,
+    forbidden,
+    join_url,
+)
+from ui_fixtures import MENU_LABELS, SCREEN_SIZE, make_text_mp4, red_pixels, ui_screen
 
 from ms_graph_mcp import intrabot_captures as cap
 from ms_graph_mcp import intrabot_meetings as mt
 from ms_graph_mcp import intrabot_recordings as rec
 from ms_graph_mcp.allowlists import READ_TOOL_NAME_SET
 from ms_graph_mcp.tooling import get_registry
-from test_intrabot_meetings import CTX, MEETING_ID, TRANSCRIPTS, FakeGraph, event, forbidden, join_url
-from ui_fixtures import MENU_LABELS, SCREEN_SIZE, make_text_mp4, red_pixels, ui_screen
 
-PALETTE = [(220, 40, 40), (40, 200, 60), (40, 80, 220), (230, 210, 40), (40, 210, 210), (210, 40, 210)]
+PALETTE = [
+    (220, 40, 40),
+    (40, 200, 60),
+    (40, 80, 220),
+    (230, 210, 40),
+    (40, 210, 210),
+    (210, 40, 210),
+]
 FPS = 10
 
 
@@ -97,7 +112,9 @@ class HelpersTest(unittest.TestCase):
         self.assertIsNone(rec.parse_stamp("4h40"))
 
     def test_stream_link_starts_at_time(self):
-        link = rec.stream_link("https://x-my.sharepoint.com/personal/a/Documents/Recordings/R%C3%A9union.mp4", 280.6)
+        link = rec.stream_link(
+            "https://x-my.sharepoint.com/personal/a/Documents/Recordings/R%C3%A9union.mp4", 280.6
+        )
         parts = urllib.parse.urlsplit(link)
         self.assertEqual(parts.path, "/personal/a/_layouts/15/stream.aspx")
         query = urllib.parse.parse_qs(parts.query)
@@ -108,19 +125,35 @@ class HelpersTest(unittest.TestCase):
         # Déjà une page Stream, ou chemin inconnu : gardé tel quel.
         page = "https://x-my.sharepoint.com/personal/a/_layouts/15/stream.aspx?id=%2Fpersonal%2Fa%2Fr.mp4"
         self.assertTrue(rec.stream_link(page, 1).startswith(page + "&nav="))
-        self.assertTrue(rec.stream_link("https://x.sharepoint.com/a.mp4", 1).startswith("https://x.sharepoint.com/a.mp4?nav="))
+        self.assertTrue(
+            rec.stream_link("https://x.sharepoint.com/a.mp4", 1).startswith(
+                "https://x.sharepoint.com/a.mp4?nav="
+            )
+        )
 
     def test_pick_recording_file_takes_the_occurrence(self):
         start = mt.parse_graph_datetime("2026-11-10T13:00:00Z")
         end = mt.parse_graph_datetime("2026-11-10T14:00:00Z")
         items = [
-            {"name": "Présentation Youtrack-20261103_140102-Enregistrement de la réunion.mp4",
-             "createdDateTime": "2026-11-03T13:01:02Z", "id": "OLD"},
-            {"name": "Présentation Youtrack-20261110_140213-Enregistrement de la réunion.mp4",
-             "createdDateTime": "2026-11-10T13:02:13Z", "id": "GOOD"},
-            {"name": "Démo client-20261110_140500.mp4", "createdDateTime": "2026-11-10T13:05:00Z", "id": "OTHER"},
+            {
+                "name": "Présentation Youtrack-20261103_140102-Enregistrement de la réunion.mp4",
+                "createdDateTime": "2026-11-03T13:01:02Z",
+                "id": "OLD",
+            },
+            {
+                "name": "Présentation Youtrack-20261110_140213-Enregistrement de la réunion.mp4",
+                "createdDateTime": "2026-11-10T13:02:13Z",
+                "id": "GOOD",
+            },
+            {
+                "name": "Démo client-20261110_140500.mp4",
+                "createdDateTime": "2026-11-10T13:05:00Z",
+                "id": "OTHER",
+            },
         ]
-        self.assertEqual(rec.pick_recording_file(items, "Présentation Youtrack", start, end)["id"], "GOOD")
+        self.assertEqual(
+            rec.pick_recording_file(items, "Présentation Youtrack", start, end)["id"], "GOOD"
+        )
         self.assertIsNone(rec.pick_recording_file(items[:1], "Présentation Youtrack", start, end))
 
 
@@ -148,8 +181,12 @@ class FramesTest(unittest.TestCase):
             downloaded = reader.downloaded
         finally:
             reader.close()
-        self.assertTrue(close_to(dominant(frames[0]["jpeg"]), PALETTE[5 % 6]), dominant(frames[0]["jpeg"]))
-        self.assertTrue(close_to(dominant(frames[1]["jpeg"]), PALETTE[17 % 6]), dominant(frames[1]["jpeg"]))
+        self.assertTrue(
+            close_to(dominant(frames[0]["jpeg"]), PALETTE[5 % 6]), dominant(frames[0]["jpeg"])
+        )
+        self.assertTrue(
+            close_to(dominant(frames[1]["jpeg"]), PALETTE[17 % 6]), dominant(frames[1]["jpeg"])
+        )
         self.assertAlmostEqual(frames[0]["time"], 5.0, delta=0.15)
         self.assertIn("fin de l'enregistrement", frames[2]["error"])
         self.assertLess(downloaded, len(VIDEO) * 0.6)  # pas de téléchargement complet
@@ -165,7 +202,9 @@ class FramesTest(unittest.TestCase):
 
 
 class GetRecordingTest(unittest.TestCase):
-    DOWNLOAD = "https://intrapolefr-my.sharepoint.com/personal/v/_layouts/15/download.aspx?tempauth=t"
+    DOWNLOAD = (
+        "https://intrapolefr-my.sharepoint.com/personal/v/_layouts/15/download.aspx?tempauth=t"
+    )
     WEB = "https://intrapolefr-my.sharepoint.com/personal/v/Documents/Recordings/Pr%C3%A9sentation.mp4"
 
     def setUp(self):
@@ -173,40 +212,86 @@ class GetRecordingTest(unittest.TestCase):
         self.g = FakeGraph()
         self.g.install()
         RangeServer(VIDEO).install()
-        self.g.on("/me/events/EV1=", event(
-            "EV1=", "Présentation Youtrack", "2026-11-10T13:00:00.0000000", "2026-11-10T14:00:00.0000000", join_url()
-        ))
+        self.g.on(
+            "/me/events/EV1=",
+            event(
+                "EV1=",
+                "Présentation Youtrack",
+                "2026-11-10T13:00:00.0000000",
+                "2026-11-10T14:00:00.0000000",
+                join_url(),
+            ),
+        )
         self.g.on(TRANSCRIPTS, {"value": [{"id": "T1", "createdDateTime": "2026-11-10T13:01:12Z"}]})
-        self.g.on(f"/me/onlineMeetings/{MEETING_ID}/recordings",
-                  {"value": [{"id": "R1", "createdDateTime": "2026-11-10T13:01:10Z"}]})
-        self.g.routes[("POST", "/search/query")] = {"value": [{"hitsContainers": [{"hits": [
-            {"resource": {"id": "ITEM", "name": "Présentation Youtrack-20261110_140110-Enregistrement de la réunion.mp4",
-                          "createdDateTime": "2026-11-10T13:01:10Z", "webUrl": self.WEB,
-                          "parentReference": {"driveId": "b!DRIVE"}}},
-        ]}]}]}
+        self.g.on(
+            f"/me/onlineMeetings/{MEETING_ID}/recordings",
+            {"value": [{"id": "R1", "createdDateTime": "2026-11-10T13:01:10Z"}]},
+        )
+        self.g.routes[("POST", "/search/query")] = {
+            "value": [
+                {
+                    "hitsContainers": [
+                        {
+                            "hits": [
+                                {
+                                    "resource": {
+                                        "id": "ITEM",
+                                        "name": "Présentation Youtrack-20261110_140110-Enregistrement de la réunion.mp4",
+                                        "createdDateTime": "2026-11-10T13:01:10Z",
+                                        "webUrl": self.WEB,
+                                        "parentReference": {"driveId": "b!DRIVE"},
+                                    }
+                                },
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
         # Comme en prod : pas de @microsoft.graph.downloadUrl dans l'item, /content → 302.
-        self.item = {"id": "ITEM", "name": "r.mp4", "webUrl": self.WEB, "size": len(VIDEO),
-                     "video": {"duration": 24000}, "createdDateTime": "2026-11-10T13:01:10Z"}
+        self.item = {
+            "id": "ITEM",
+            "name": "r.mp4",
+            "webUrl": self.WEB,
+            "size": len(VIDEO),
+            "video": {"duration": 24000},
+            "createdDateTime": "2026-11-10T13:01:10Z",
+        }
         self.g.on("/drives/b!DRIVE/items/ITEM", self.item)
-        self.g.on("/drives/b!DRIVE/items/ITEM/content",
-                  lambda r: httpx.Response(302, headers={"location": self.DOWNLOAD}))
+        self.g.on(
+            "/drives/b!DRIVE/items/ITEM/content",
+            lambda r: httpx.Response(302, headers={"location": self.DOWNLOAD}),
+        )
         poster = io.BytesIO()
         Image.new("RGB", (64, 36), (10, 10, 10)).save(poster, "JPEG")
-        self.g.on("/drives/b!DRIVE/items/ITEM/thumbnails",
-                  {"value": [{"c640x360": {"url": "https://intrapolefr-my.sharepoint.com/thumb.jpg"}}]})
-        self.g.on("/thumb.jpg", httpx.Response(200, content=poster.getvalue(), headers={"content-type": "image/jpeg"}))
+        self.g.on(
+            "/drives/b!DRIVE/items/ITEM/thumbnails",
+            {"value": [{"c640x360": {"url": "https://intrapolefr-my.sharepoint.com/thumb.jpg"}}]},
+        )
+        self.g.on(
+            "/thumb.jpg",
+            httpx.Response(200, content=poster.getvalue(), headers={"content-type": "image/jpeg"}),
+        )
 
     def test_poster_thumbnails_and_links(self):
-        res = run(rec.meetings_get_recording(rec.GetRecordingInput(event_id="EV1=", at=["00:03", "[00:15]"]), CTX))
+        res = run(
+            rec.meetings_get_recording(
+                rec.GetRecordingInput(event_id="EV1=", at=["00:03", "[00:15]"]), CTX
+            )
+        )
         self.assertEqual(res["images"], ["miniature", "00:03", "00:15"])
         self.assertEqual(len(res["_images"]), 3)
-        self.assertEqual(res["offset_seconds"], 2)  # transcription démarrée 2 s après l'enregistrement
+        self.assertEqual(
+            res["offset_seconds"], 2
+        )  # transcription démarrée 2 s après l'enregistrement
         self.assertEqual([f["image"] for f in res["frames"]], [2, 3])
         # 00:03 de transcription = 5 s de vidéo → couleur de la 5e seconde.
         frame = base64.b64decode(res["_images"][1]["data"])
         self.assertTrue(close_to(dominant(frame), PALETTE[5]), dominant(frame))
         nav = urllib.parse.parse_qs(urllib.parse.urlsplit(res["frames"][0]["link"]).query)["nav"][0]
-        self.assertEqual(json.loads(base64.b64decode(nav))["playbackOptions"]["startTimeInSeconds"], 5)
+        self.assertEqual(
+            json.loads(base64.b64decode(nav))["playbackOptions"]["startTimeInSeconds"], 5
+        )
         self.assertEqual(res["recording"]["duration"], "00:24")
         self.assertNotIn("tempauth", json.dumps(res["frames"]) + json.dumps(res["recording"]))
         query = json.loads(next(r for r in self.g.calls if r.method == "POST").content)
@@ -214,14 +299,18 @@ class GetRecordingTest(unittest.TestCase):
 
     def test_invitee_gets_poster_and_links_only(self):
         self.g.on("/drives/b!DRIVE/items/ITEM/content", lambda r: forbidden())
-        res = run(rec.meetings_get_recording(rec.GetRecordingInput(event_id="EV1=", at=["00:03"]), CTX))
+        res = run(
+            rec.meetings_get_recording(rec.GetRecordingInput(event_id="EV1=", at=["00:03"]), CTX)
+        )
         self.assertEqual(res["images"], ["miniature"])
         self.assertTrue(res["frames"][0]["link"].startswith(rec.stream_page(self.WEB) + "&nav="))
         self.assertIn("organisateur", " ".join(res["notes"]))
 
     def test_without_recordings_permission_assumes_alignment(self):
         self.g.on(f"/me/onlineMeetings/{MEETING_ID}/recordings", lambda r: forbidden())
-        res = run(rec.meetings_get_recording(rec.GetRecordingInput(event_id="EV1=", at=["00:03"]), CTX))
+        res = run(
+            rec.meetings_get_recording(rec.GetRecordingInput(event_id="EV1=", at=["00:03"]), CTX)
+        )
         self.assertEqual(res["offset_seconds"], 0)
         self.assertIn("OnlineMeetingRecording.Read.All", " ".join(res["notes"]))
 
@@ -231,13 +320,19 @@ class GetRecordingTest(unittest.TestCase):
         self.assertEqual(res["error"], "NO_RECORDING")
 
     def test_bad_stamp(self):
-        res = run(rec.meetings_get_recording(rec.GetRecordingInput(event_id="EV1=", at=["4h40"]), CTX))
+        res = run(
+            rec.meetings_get_recording(rec.GetRecordingInput(event_id="EV1=", at=["4h40"]), CTX)
+        )
         self.assertEqual(res["error"], "INVALID_ARGUMENTS")
 
     def test_download_url_outside_sharepoint_is_not_followed(self):
-        self.g.on("/drives/b!DRIVE/items/ITEM/content",
-                  lambda r: httpx.Response(302, headers={"location": "https://evil.example/video.mp4"}))
-        res = run(rec.meetings_get_recording(rec.GetRecordingInput(event_id="EV1=", at=["00:03"]), CTX))
+        self.g.on(
+            "/drives/b!DRIVE/items/ITEM/content",
+            lambda r: httpx.Response(302, headers={"location": "https://evil.example/video.mp4"}),
+        )
+        res = run(
+            rec.meetings_get_recording(rec.GetRecordingInput(event_id="EV1=", at=["00:03"]), CTX)
+        )
         self.assertEqual(res["images"], ["miniature"])
         self.assertIn("HTTP 302", " ".join(res["notes"]))
 
@@ -246,27 +341,41 @@ class GetRecordingTest(unittest.TestCase):
         content = [r for r in self.g.calls if r.url.path.endswith("/content")]
         self.assertEqual(len(content), 1)
         self.assertEqual(content[0].headers["authorization"], "Bearer tok")
-        self.assertFalse(any(r.url.host.endswith("sharepoint.com") and "download" in r.url.path for r in self.g.calls))
+        self.assertFalse(
+            any(
+                r.url.host.endswith("sharepoint.com") and "download" in r.url.path
+                for r in self.g.calls
+            )
+        )
 
     def test_event_path_graph_calls_unchanged(self):
         """Chemin event_id : mêmes appels Graph, dans le même ordre, qu'avant drive_id/item_id."""
         run(rec.meetings_get_recording(rec.GetRecordingInput(event_id="EV1=", at=["00:03"]), CTX))
-        graph = [(r.method, FakeGraph._path(r)) for r in self.g.calls if r.url.host == "graph.microsoft.com"]
-        self.assertEqual(graph, [
-            ("GET", "/me/events/EV1="),
-            ("GET", TRANSCRIPTS),
-            ("GET", f"/me/onlineMeetings/{MEETING_ID}/recordings"),
-            ("POST", "/search/query"),
-            ("GET", "/drives/b!DRIVE/items/ITEM"),
-            ("GET", "/drives/b!DRIVE/items/ITEM/thumbnails"),
-            ("GET", "/drives/b!DRIVE/items/ITEM/content"),
-        ])
+        graph = [
+            (r.method, FakeGraph._path(r))
+            for r in self.g.calls
+            if r.url.host == "graph.microsoft.com"
+        ]
+        self.assertEqual(
+            graph,
+            [
+                ("GET", "/me/events/EV1="),
+                ("GET", TRANSCRIPTS),
+                ("GET", f"/me/onlineMeetings/{MEETING_ID}/recordings"),
+                ("POST", "/search/query"),
+                ("GET", "/drives/b!DRIVE/items/ITEM"),
+                ("GET", "/drives/b!DRIVE/items/ITEM/thumbnails"),
+                ("GET", "/drives/b!DRIVE/items/ITEM/content"),
+            ],
+        )
         item = next(r for r in self.g.calls if FakeGraph._path(r) == "/drives/b!DRIVE/items/ITEM")
         self.assertEqual(item.url.params["$select"], "id,name,webUrl,size,video,createdDateTime")
 
     def test_twenty_stamps_kept_and_the_21st_ignored_with_a_note(self):
         stamps = [f"00:{s:02d}" for s in range(21)]
-        res = run(rec.meetings_get_recording(rec.GetRecordingInput(event_id="EV1=", at=stamps), CTX))
+        res = run(
+            rec.meetings_get_recording(rec.GetRecordingInput(event_id="EV1=", at=stamps), CTX)
+        )
         self.assertEqual(rec.MAX_FRAMES, 20)
         self.assertEqual([f["at"] for f in res["frames"]], stamps[:20])
         self.assertEqual(res["images"], ["miniature", *stamps[:20]])
@@ -283,9 +392,13 @@ class GetRecordingByFileTest(unittest.TestCase):
     # Identifiants réels de « Installation Client PGS-HOST.mp4 » (le « ! » doit être encodé).
     DRIVE = "b!DC-1f36sgkqCJ8flxMGFCjKxTber-6RFoWdtfF9ddXtF0MeK4C63Qpx-rilXWlB1"
     ITEM = "01GUTYYWHMP64HPDJHRNBKZ7CZAJXXC43T"
-    DOWNLOAD = "https://intrapolefr-my.sharepoint.com/personal/v/_layouts/15/download.aspx?tempauth=t"
-    WEB = ("https://intrapolefr-my.sharepoint.com/personal/v_auclerc_intrapole_fr/Documents/"
-           "Enregistrements/Installation%20Client%20PGS-HOST.mp4")
+    DOWNLOAD = (
+        "https://intrapolefr-my.sharepoint.com/personal/v/_layouts/15/download.aspx?tempauth=t"
+    )
+    WEB = (
+        "https://intrapolefr-my.sharepoint.com/personal/v_auclerc_intrapole_fr/Documents/"
+        "Enregistrements/Installation%20Client%20PGS-HOST.mp4"
+    )
 
     def setUp(self):
         rec._FRAME_CACHE.clear()
@@ -293,16 +406,30 @@ class GetRecordingByFileTest(unittest.TestCase):
         self.g.install()
         RangeServer(VIDEO).install()
         self.base = f"/drives/{self.DRIVE}/items/{self.ITEM}"
-        self.item = {"id": self.ITEM, "name": "Installation Client PGS-HOST.mp4", "webUrl": self.WEB,
-                     "size": len(VIDEO), "file": {"mimeType": "video/mp4"},
-                     "video": {"duration": 24000}, "createdDateTime": "2026-12-12T09:00:00Z"}
+        self.item = {
+            "id": self.ITEM,
+            "name": "Installation Client PGS-HOST.mp4",
+            "webUrl": self.WEB,
+            "size": len(VIDEO),
+            "file": {"mimeType": "video/mp4"},
+            "video": {"duration": 24000},
+            "createdDateTime": "2026-12-12T09:00:00Z",
+        }
         self.g.on(self.base, lambda r: self.item)
-        self.g.on(f"{self.base}/content", lambda r: httpx.Response(302, headers={"location": self.DOWNLOAD}))
+        self.g.on(
+            f"{self.base}/content",
+            lambda r: httpx.Response(302, headers={"location": self.DOWNLOAD}),
+        )
         poster = io.BytesIO()
         Image.new("RGB", (64, 36), (10, 10, 10)).save(poster, "JPEG")
-        self.g.on(f"{self.base}/thumbnails",
-                  {"value": [{"c640x360": {"url": "https://intrapolefr-my.sharepoint.com/thumb.jpg"}}]})
-        self.g.on("/thumb.jpg", httpx.Response(200, content=poster.getvalue(), headers={"content-type": "image/jpeg"}))
+        self.g.on(
+            f"{self.base}/thumbnails",
+            {"value": [{"c640x360": {"url": "https://intrapolefr-my.sharepoint.com/thumb.jpg"}}]},
+        )
+        self.g.on(
+            "/thumb.jpg",
+            httpx.Response(200, content=poster.getvalue(), headers={"content-type": "image/jpeg"}),
+        )
 
     def call(self, **kw):
         return run(rec.meetings_get_recording(rec.GetRecordingInput(**kw), CTX))
@@ -314,7 +441,9 @@ class GetRecordingByFileTest(unittest.TestCase):
         res = self.call(drive_id=self.DRIVE, item_id=self.ITEM, at=["00:05", "[00:17]"])
         self.assertNotIn("error", res)
         paths = self.graph_paths()
-        self.assertFalse([p for p in paths if p.startswith("/me/") or p.startswith("/search")], paths)
+        self.assertFalse(
+            [p for p in paths if p.startswith("/me/") or p.startswith("/search")], paths
+        )
         self.assertEqual(paths, [self.base, f"{self.base}/thumbnails", f"{self.base}/content"])
         # Identifiants encodés dans le chemin (« ! » → %21), jamais collés bruts.
         raw = next(r for r in self.g.calls if FakeGraph._path(r) == self.base).url.raw_path.decode()
@@ -325,13 +454,17 @@ class GetRecordingByFileTest(unittest.TestCase):
         self.assertEqual(res["recording"]["duration"], "00:24")
         # Repères relatifs à la vidéo : aucun décalage, ni note sur le début d'enregistrement.
         self.assertEqual(res["offset_seconds"], 0)
-        self.assertNotIn("OnlineMeetingRecording", json.dumps(res.get("notes", []), ensure_ascii=False))
+        self.assertNotIn(
+            "OnlineMeetingRecording", json.dumps(res.get("notes", []), ensure_ascii=False)
+        )
         self.assertEqual(res["images"], ["miniature", "00:05", "00:17"])
         for stamp, idx in ((5, 1), (17, 2)):
             frame = base64.b64decode(res["_images"][idx]["data"])
             self.assertTrue(close_to(dominant(frame), PALETTE[stamp % 6]), (stamp, dominant(frame)))
         nav = urllib.parse.parse_qs(urllib.parse.urlsplit(res["frames"][0]["link"]).query)["nav"][0]
-        self.assertEqual(json.loads(base64.b64decode(nav))["playbackOptions"]["startTimeInSeconds"], 5)
+        self.assertEqual(
+            json.loads(base64.b64decode(nav))["playbackOptions"]["startTimeInSeconds"], 5
+        )
         self.assertNotIn("tempauth", json.dumps(res["frames"]) + json.dumps(res["recording"]))
 
     def test_ids_with_reserved_characters_stay_in_the_path_segment(self):
@@ -341,7 +474,11 @@ class GetRecordingByFileTest(unittest.TestCase):
         self.assertEqual(raw, "/v1.0/drives/D/items/A%2FB")
 
     def test_only_one_id_is_refused(self):
-        for kw in ({"drive_id": self.DRIVE}, {"item_id": self.ITEM}, {"event_id": "EV1=", "item_id": self.ITEM}):
+        for kw in (
+            {"drive_id": self.DRIVE},
+            {"item_id": self.ITEM},
+            {"event_id": "EV1=", "item_id": self.ITEM},
+        ):
             res = self.call(**kw, at=["00:05"])
             self.assertEqual(res["error"], "INVALID_ARGUMENTS", kw)
             self.assertIn("drive_id", res["message"])
@@ -349,8 +486,12 @@ class GetRecordingByFileTest(unittest.TestCase):
         self.assertEqual(self.g.calls, [])
 
     def test_non_video_file_is_refused(self):
-        self.item = {"id": self.ITEM, "name": "Compte rendu.pdf", "webUrl": "https://x.sharepoint.com/cr.pdf",
-                     "file": {"mimeType": "application/pdf"}}
+        self.item = {
+            "id": self.ITEM,
+            "name": "Compte rendu.pdf",
+            "webUrl": "https://x.sharepoint.com/cr.pdf",
+            "file": {"mimeType": "application/pdf"},
+        }
         res = self.call(drive_id=self.DRIVE, item_id=self.ITEM, at=["00:05"])
         self.assertEqual(res["error"], "NOT_A_VIDEO")
         self.assertFalse(res["retryable"])
@@ -367,7 +508,10 @@ class GetRecordingByFileTest(unittest.TestCase):
         self.assertEqual(res["recording"]["duration"], "")
 
     def test_missing_file(self):
-        self.g.on(self.base, lambda r: httpx.Response(404, json={"error": {"code": "itemNotFound", "message": "x"}}))
+        self.g.on(
+            self.base,
+            lambda r: httpx.Response(404, json={"error": {"code": "itemNotFound", "message": "x"}}),
+        )
         res = self.call(drive_id=self.DRIVE, item_id=self.ITEM)
         self.assertEqual(res["error"], "NOT_FOUND")
         self.assertIn("drive_id", res["message"])
@@ -375,33 +519,54 @@ class GetRecordingByFileTest(unittest.TestCase):
     def test_file_ids_win_over_event_id(self):
         res = self.call(event_id="EV1=", drive_id=self.DRIVE, item_id=self.ITEM)
         self.assertEqual(res["subject"], "Installation Client PGS-HOST")
-        self.assertFalse([p for p in self.graph_paths() if p.startswith("/me/") or p.startswith("/search")])
+        self.assertFalse(
+            [p for p in self.graph_paths() if p.startswith("/me/") or p.startswith("/search")]
+        )
 
 
 class ServerImagesTest(unittest.TestCase):
     def test_images_become_mcp_image_blocks(self):
         from ms_graph_mcp import server
 
-        result = server._success_result({"a": "é", "_images": [{"data": "QUJD", "mimeType": "image/jpeg"}]})
+        result = server._success_result(
+            {"a": "é", "_images": [{"data": "QUJD", "mimeType": "image/jpeg"}]}
+        )
         self.assertEqual([c.type for c in result.content], ["text", "image"])
         self.assertEqual(json.loads(result.content[0].text), {"a": "é"})
         # Sur le fil JSON-RPC (alias camelCase), ce que lit Intrabot (tool-content.ts).
         wire = result.model_dump(by_alias=True, mode="json", exclude_none=True)
-        self.assertEqual(wire["content"][1], {"type": "image", "data": "QUJD", "mimeType": "image/jpeg"})
+        self.assertEqual(
+            wire["content"][1], {"type": "image", "data": "QUJD", "mimeType": "image/jpeg"}
+        )
 
     def test_image_audience_becomes_mcp_annotation(self):
         """`audience` d'une entrée de `_images` → annotations.audience du bloc image (spec MCP)."""
         from ms_graph_mcp import server
 
-        result = server._success_result({"_images": [
-            {"data": "QUJD", "mimeType": "image/jpeg"},
-            {"data": "REVG", "mimeType": "image/jpeg", "audience": ["user", "assistant"]},
-            {"data": "R0hJ", "mimeType": "image/jpeg", "audience": ["robot"]},  # valeur hors spec : ignorée
-        ]})
+        result = server._success_result(
+            {
+                "_images": [
+                    {"data": "QUJD", "mimeType": "image/jpeg"},
+                    {"data": "REVG", "mimeType": "image/jpeg", "audience": ["user", "assistant"]},
+                    {
+                        "data": "R0hJ",
+                        "mimeType": "image/jpeg",
+                        "audience": ["robot"],
+                    },  # valeur hors spec : ignorée
+                ]
+            }
+        )
         wire = result.model_dump(by_alias=True, mode="json", exclude_none=True)["content"]
         self.assertEqual(wire[1], {"type": "image", "data": "QUJD", "mimeType": "image/jpeg"})
-        self.assertEqual(wire[2], {"type": "image", "data": "REVG", "mimeType": "image/jpeg",
-                                   "annotations": {"audience": ["user", "assistant"]}})
+        self.assertEqual(
+            wire[2],
+            {
+                "type": "image",
+                "data": "REVG",
+                "mimeType": "image/jpeg",
+                "annotations": {"audience": ["user", "assistant"]},
+            },
+        )
         self.assertNotIn("annotations", wire[3])
         # La clé audience ne fuit pas dans le texte rendu au modèle.
         self.assertNotIn("audience", result.content[0].text)
@@ -411,24 +576,50 @@ class ServerImagesTest(unittest.TestCase):
         g.install()
         RangeServer(VIDEO).install()
         base = "/drives/D/items/I"
-        g.on(base, {"id": "I", "name": "v.mp4", "webUrl": "https://x-my.sharepoint.com/personal/a/v.mp4",
-                    "file": {"mimeType": "video/mp4"}, "video": {"duration": 24000}})
-        g.on(f"{base}/content", lambda r: httpx.Response(302, headers={"location": GetRecordingTest.DOWNLOAD}))
+        g.on(
+            base,
+            {
+                "id": "I",
+                "name": "v.mp4",
+                "webUrl": "https://x-my.sharepoint.com/personal/a/v.mp4",
+                "file": {"mimeType": "video/mp4"},
+                "video": {"duration": 24000},
+            },
+        )
+        g.on(
+            f"{base}/content",
+            lambda r: httpx.Response(302, headers={"location": GetRecordingTest.DOWNLOAD}),
+        )
         poster = io.BytesIO()
         Image.new("RGB", (64, 36), (10, 10, 10)).save(poster, "JPEG")
-        g.on(f"{base}/thumbnails", {"value": [{"c640x360": {"url": "https://x-my.sharepoint.com/thumb.jpg"}}]})
-        g.on("/thumb.jpg", httpx.Response(200, content=poster.getvalue(), headers={"content-type": "image/jpeg"}))
-        res = run(rec.meetings_get_recording(rec.GetRecordingInput(drive_id="D", item_id="I", at=["00:05"]), CTX))
+        g.on(
+            f"{base}/thumbnails",
+            {"value": [{"c640x360": {"url": "https://x-my.sharepoint.com/thumb.jpg"}}]},
+        )
+        g.on(
+            "/thumb.jpg",
+            httpx.Response(200, content=poster.getvalue(), headers={"content-type": "image/jpeg"}),
+        )
+        res = run(
+            rec.meetings_get_recording(
+                rec.GetRecordingInput(drive_id="D", item_id="I", at=["00:05"]), CTX
+            )
+        )
         self.assertEqual(res["images"], ["miniature", "00:05"])
         self.assertNotIn("audience", res["_images"][0])  # miniature : utilisateur seulement
         self.assertEqual(res["_images"][1]["audience"], ["user", "assistant"])
 
     def test_recording_tool_listed(self):
         self.assertIn("meetings_get_recording", READ_TOOL_NAME_SET)
-        self.assertEqual(get_registry().get("meetings_get_recording").fn.__module__, "ms_graph_mcp.intrabot_recordings")
+        self.assertEqual(
+            get_registry().get("meetings_get_recording").fn.__module__,
+            "ms_graph_mcp.intrabot_recordings",
+        )
 
 
-TEXT_VIDEO = make_text_mp4()  # 1920×1080, mise en page Teams : « menu » de 0 à 2 s, puis « formulaire »
+TEXT_VIDEO = (
+    make_text_mp4()
+)  # 1920×1080, mise en page Teams : « menu » de 0 à 2 s, puis « formulaire »
 MENU_BOXES = ui_screen(MENU_LABELS)[1]
 
 
@@ -436,7 +627,9 @@ class GuideCapturesTest(unittest.TestCase):
     """Guide pas à pas : preview (texte lu + aperçus pour le modèle) puis frames (cadres, recadrage)."""
 
     DRIVE, ITEM = "b!GUIDE", "01GUIDE"
-    DOWNLOAD = "https://intrapolefr-my.sharepoint.com/personal/v/_layouts/15/download.aspx?tempauth=t"
+    DOWNLOAD = (
+        "https://intrapolefr-my.sharepoint.com/personal/v/_layouts/15/download.aspx?tempauth=t"
+    )
     WEB = "https://intrapolefr-my.sharepoint.com/personal/v/Documents/Enregistrements/Indisponibilit%C3%A9s.mp4"
 
     def setUp(self):
@@ -447,19 +640,43 @@ class GuideCapturesTest(unittest.TestCase):
         self.server = RangeServer(TEXT_VIDEO)
         self.server.install()
         self.base = f"/drives/{self.DRIVE}/items/{self.ITEM}"
-        self.g.on(self.base, {"id": self.ITEM, "name": "Indisponibilités.mp4", "webUrl": self.WEB,
-                              "size": len(TEXT_VIDEO), "file": {"mimeType": "video/mp4"}, "video": {"duration": 4000}})
-        self.g.on(f"{self.base}/content", lambda r: httpx.Response(302, headers={"location": self.DOWNLOAD}))
+        self.g.on(
+            self.base,
+            {
+                "id": self.ITEM,
+                "name": "Indisponibilités.mp4",
+                "webUrl": self.WEB,
+                "size": len(TEXT_VIDEO),
+                "file": {"mimeType": "video/mp4"},
+                "video": {"duration": 4000},
+            },
+        )
+        self.g.on(
+            f"{self.base}/content",
+            lambda r: httpx.Response(302, headers={"location": self.DOWNLOAD}),
+        )
         poster = io.BytesIO()
         Image.new("RGB", (64, 36), (10, 10, 10)).save(poster, "JPEG")
-        self.g.on(f"{self.base}/thumbnails", {"value": [{"c640x360": {"url": "https://intrapolefr-my.sharepoint.com/thumb.jpg"}}]})
-        self.g.on("/thumb.jpg", httpx.Response(200, content=poster.getvalue(), headers={"content-type": "image/jpeg"}))
+        self.g.on(
+            f"{self.base}/thumbnails",
+            {"value": [{"c640x360": {"url": "https://intrapolefr-my.sharepoint.com/thumb.jpg"}}]},
+        )
+        self.g.on(
+            "/thumb.jpg",
+            httpx.Response(200, content=poster.getvalue(), headers={"content-type": "image/jpeg"}),
+        )
 
     def call(self, **kw):
-        return run(rec.meetings_get_recording(rec.GetRecordingInput(drive_id=self.DRIVE, item_id=self.ITEM, **kw), CTX))
+        return run(
+            rec.meetings_get_recording(
+                rec.GetRecordingInput(drive_id=self.DRIVE, item_id=self.ITEM, **kw), CTX
+            )
+        )
 
     def image(self, res, rank: int) -> Image.Image:
-        return Image.open(io.BytesIO(base64.b64decode(res["_images"][rank - 1]["data"]))).convert("RGB")
+        return Image.open(io.BytesIO(base64.b64decode(res["_images"][rank - 1]["data"]))).convert(
+            "RGB"
+        )
 
     def graph_paths(self) -> list[str]:
         return [FakeGraph._path(r) for r in self.g.calls if r.url.host == "graph.microsoft.com"]
@@ -481,7 +698,9 @@ class GuideCapturesTest(unittest.TestCase):
         self.assertNotIn("Participant", menu["ocr"])  # galerie retirée avant lecture
         width, height = self.image(res, 1).size
         self.assertEqual(width, rec.PREVIEW_WIDTH)
-        self.assertAlmostEqual(height, round(rec.PREVIEW_WIDTH * SCREEN_SIZE[1] / SCREEN_SIZE[0]), delta=3)
+        self.assertAlmostEqual(
+            height, round(rec.PREVIEW_WIDTH * SCREEN_SIZE[1] / SCREEN_SIZE[0]), delta=3
+        )
         self.assertIn("frames=[{at, highlight", res["how_to_use"])
 
     def test_frames_cadre_rouge_sur_le_texte_demande_sans_relire_la_video(self):
@@ -498,11 +717,17 @@ class GuideCapturesTest(unittest.TestCase):
         self.assertNotIn("note", frame)
         self.assertTrue(frame["link"].startswith(rec.stream_page(self.WEB)))
         img = self.image(res, 1)
-        self.assertTrue(all(abs(a - b) <= 3 for a, b in zip(img.size, SCREEN_SIZE)), img.size)  # détourée, pleine résolution
+        self.assertTrue(
+            all(abs(a - b) <= 3 for a, b in zip(img.size, SCREEN_SIZE)), img.size
+        )  # détourée, pleine résolution
         x0, y0, x1, y1 = MENU_BOXES["Mes indisponibilités"]
         cy, m = (y0 + y1) // 2, cap.HIGHLIGHT_MARGIN
-        self.assertGreater(red_pixels(img, (x0 - m - 10, cy - 3, x0 - m + 6, cy + 3)), 3)  # trait gauche
-        self.assertGreater(red_pixels(img, (x1 + m - 6, cy - 3, x1 + m + 10, cy + 3)), 3)  # trait droit
+        self.assertGreater(
+            red_pixels(img, (x0 - m - 10, cy - 3, x0 - m + 6, cy + 3)), 3
+        )  # trait gauche
+        self.assertGreater(
+            red_pixels(img, (x1 + m - 6, cy - 3, x1 + m + 10, cy + 3)), 3
+        )  # trait droit
         self.assertEqual(red_pixels(img, (x0 + 2, y0 + 2, x1 - 2, y1 - 2)), 0)  # texte dégagé
         p = MENU_BOXES["Planning"]
         self.assertEqual(red_pixels(img, (p[0] - 30, p[1] - 30, p[2] + 30, p[3] + 30)), 0)
@@ -510,13 +735,24 @@ class GuideCapturesTest(unittest.TestCase):
     def test_highlight_introuvable_image_sans_cadre_et_note(self):
         res = self.call(frames=[{"at": "00:01", "highlight": ["Supprimer le compte"]}])
         frame = res["frames"][0]
-        self.assertTrue(frame["note"].startswith("highlight introuvable : « Supprimer le compte »"), frame["note"])
+        self.assertTrue(
+            frame["note"].startswith("highlight introuvable : « Supprimer le compte »"),
+            frame["note"],
+        )
         self.assertEqual(frame["encadres"], [])
         self.assertEqual(frame["image"], 1)
         self.assertEqual(red_pixels(self.image(res, 1)), 0)
 
     def test_deux_cadres_numerotes_et_recadrage(self):
-        res = self.call(frames=[{"at": "00:01", "highlight": ["Planning", "Prestations en cours"], "crop": [0, 0, 500, 500]}])
+        res = self.call(
+            frames=[
+                {
+                    "at": "00:01",
+                    "highlight": ["Planning", "Prestations en cours"],
+                    "crop": [0, 0, 500, 500],
+                }
+            ]
+        )
         frame = res["frames"][0]
         self.assertEqual(frame["encadres"], ["1. Planning", "2. Prestations en cours"])
         img = self.image(res, 1)
@@ -524,11 +760,15 @@ class GuideCapturesTest(unittest.TestCase):
         for label in ("Planning", "Prestations en cours"):
             rect = cap.highlight_box(MENU_BOXES[label], img.size, 1.0)
             cx, cy = cap.badge_center(rect, img.size, cap.BADGE_RADIUS)
-            self.assertGreater(red_pixels(img, (cx - 10, cy - 10, cx + 10, cy + 10)), 60, label)  # pastille numérotée
+            self.assertGreater(
+                red_pixels(img, (cx - 10, cy - 10, cx + 10, cy + 10)), 60, label
+            )  # pastille numérotée
 
     def test_at_seul_inchange(self):
         res = self.call(at=["00:01"])
-        self.assertEqual(self.graph_paths(), [self.base, f"{self.base}/thumbnails", f"{self.base}/content"])
+        self.assertEqual(
+            self.graph_paths(), [self.base, f"{self.base}/thumbnails", f"{self.base}/content"]
+        )
         self.assertEqual(res["images"], ["miniature", "00:01"])
         self.assertEqual(self.image(res, 2).size, (1920, 1080))  # ni détourage ni recadrage
         self.assertEqual(set(res["frames"][0]), {"at", "link", "image"})
@@ -572,7 +812,13 @@ class GuideCapturesTest(unittest.TestCase):
         text = json.dumps({k: v for k, v in preview.items() if k != "_images"}, ensure_ascii=False)
         self.assertLess(len(text), 28_000)
         self.assertEqual(len(preview["_images"]), 20)
-        steps = [{"at": s, "highlight": ["Mes indisponibilités" if float(s) < 2 else "Valider la demande"]} for s in stamps]
+        steps = [
+            {
+                "at": s,
+                "highlight": ["Mes indisponibilités" if float(s) < 2 else "Valider la demande"],
+            }
+            for s in stamps
+        ]
         started = time.monotonic()
         final = self.call(frames=steps)
         t_final = time.monotonic() - started
@@ -581,11 +827,16 @@ class GuideCapturesTest(unittest.TestCase):
         started = time.monotonic()
         cold = self.call(frames=steps)
         t_cold = time.monotonic() - started
-        print(f"\n[mesure] 20 repères 1080p, {rec.OCR_WORKERS} fils : preview {t_preview:.1f} s, final après "
-              f"preview {t_final:.1f} s, final sans preview {t_cold:.1f} s", file=sys.stderr)
+        print(
+            f"\n[mesure] 20 repères 1080p, {rec.OCR_WORKERS} fils : preview {t_preview:.1f} s, final après "
+            f"preview {t_final:.1f} s, final sans preview {t_cold:.1f} s",
+            file=sys.stderr,
+        )
         for res in (final, cold):
             self.assertEqual(len(res["_images"]), 20)
-            self.assertTrue(all(f["encadres"] for f in res["frames"]), [f.get("note") for f in res["frames"]])
+            self.assertTrue(
+                all(f["encadres"] for f in res["frames"]), [f.get("note") for f in res["frames"]]
+            )
         self.assertLess(max(t_preview, t_final, t_cold), rec.CALL_BUDGET_SECONDS)
 
     def test_cache_ne_contourne_pas_le_droit_de_telechargement(self):

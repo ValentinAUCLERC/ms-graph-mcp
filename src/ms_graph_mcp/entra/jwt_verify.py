@@ -49,7 +49,7 @@ def _app_ids_for(cfg: AuthConfig) -> list[str]:
 
 
 def _jwks_urls_for(cfg: AuthConfig, token: str) -> list[str]:
-    """Candidate JWKS endpoints for Entra Graph tokens (# patched: intrabot JWKS fallbacks v2)."""
+    """Candidate JWKS endpoints for Entra Graph tokens (fork)."""
     urls: list[str] = []
     primary = cfg.effective_jwks_url
     if primary:
@@ -127,8 +127,9 @@ def _decode_with_jwks(token: str, cfg: AuthConfig, jwks_url: str) -> dict:
         },
     )
 
+
 def _intrabot_graph_probe_validate_enabled() -> bool:
-    """Entra Graph tokens may fail PyJWT+JWKS while Graph API accepts them (# patched: intrabot graph /me fallback)."""
+    """Entra Graph tokens may fail PyJWT+JWKS while Graph API accepts them (fork)."""
     import os
 
     raw = os.environ.get("GRAPH_MCP_GRAPH_PROBE_VALIDATE", "true").strip().lower()
@@ -171,6 +172,7 @@ def _validate_graph_access_token_via_me(token: str, cfg: AuthConfig) -> dict:
             f"graph rejected token (HTTP {response.status_code})",
         )
     return payload
+
 
 def _decode_verified(token: str, cfg: AuthConfig) -> dict:
     issuers = cfg.effective_issuers

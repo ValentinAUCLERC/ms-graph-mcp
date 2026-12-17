@@ -53,7 +53,9 @@ def font(size: int = LABEL_SIZE) -> ImageFont.FreeTypeFont | ImageFont.ImageFont
     return ImageFont.load_default(size=size)
 
 
-def ui_screen(labels: dict[str, tuple[int, int]], size: tuple[int, int] = SCREEN_SIZE) -> tuple[Image.Image, dict[str, tuple[int, int, int, int]]]:
+def ui_screen(
+    labels: dict[str, tuple[int, int]], size: tuple[int, int] = SCREEN_SIZE
+) -> tuple[Image.Image, dict[str, tuple[int, int, int, int]]]:
     """Écran d'application clair : bandeau bleu, cartes blanches, un libellé par carte.
 
     Renvoie l'image et, par libellé, le rectangle exact du texte (pixels de l'écran)."""
@@ -64,13 +66,17 @@ def ui_screen(labels: dict[str, tuple[int, int]], size: tuple[int, int] = SCREEN
     f = font()
     boxes = {}
     for text, (x, y) in labels.items():
-        draw.rounded_rectangle((x - 40, y - 34, x + 330, y + 60), 10, fill="white", outline=(214, 218, 226))
+        draw.rounded_rectangle(
+            (x - 40, y - 34, x + 330, y + 60), 10, fill="white", outline=(214, 218, 226)
+        )
         draw.text((x, y), text, font=f, fill=(33, 37, 41))
         boxes[text] = draw.textbbox((x, y), text, font=f)
     return img, boxes
 
 
-def teams_frame(screen: Image.Image, layout: str = "right", bg: tuple[int, int, int] = (0, 0, 0)) -> tuple[Image.Image, tuple[int, int, int, int]]:
+def teams_frame(
+    screen: Image.Image, layout: str = "right", bg: tuple[int, int, int] = (0, 0, 0)
+) -> tuple[Image.Image, tuple[int, int, int, int]]:
     """Image d'enregistrement Teams 1920×1080 autour de ``screen`` ; renvoie (image, rectangle de l'écran)."""
     canvas = Image.new("RGB", (1920, 1080), bg)
     draw = ImageDraw.Draw(canvas)
@@ -122,7 +128,12 @@ def rich_text_image(seed: int = 4) -> Image.Image:
         y = 90 + r * 40
         draw.line(((290, y + 32), (1890, y + 32)), fill=(210, 210, 210))
         for c in range(6):
-            draw.text((300 + c * 265, y), " ".join(rnd.sample(words, rnd.choice((1, 2)))), font=cell, fill=(40, 40, 40))
+            draw.text(
+                (300 + c * 265, y),
+                " ".join(rnd.sample(words, rnd.choice((1, 2)))),
+                font=cell,
+                fill=(40, 40, 40),
+            )
     for i, label in enumerate(("Enregistrer", "Annuler", "Exporter")):
         x = 1300 + i * 200
         draw.rounded_rectangle((x, 1000, x + 180, 1044), 8, fill=(16, 94, 190))
@@ -157,6 +168,8 @@ def red_pixels(img: Image.Image, box: tuple[int, int, int, int] | None = None) -
     return sum(1 for r, g, b in pixels(img, box) if r > 170 and g < 90 and b < 90)
 
 
-def pixels(img: Image.Image, box: tuple[int, int, int, int] | None = None) -> list[tuple[int, int, int]]:
+def pixels(
+    img: Image.Image, box: tuple[int, int, int, int] | None = None
+) -> list[tuple[int, int, int]]:
     raw = (img.convert("RGB").crop(box) if box else img.convert("RGB")).tobytes()
     return [(raw[i], raw[i + 1], raw[i + 2]) for i in range(0, len(raw), 3)]

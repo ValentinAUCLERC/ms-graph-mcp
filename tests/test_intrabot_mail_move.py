@@ -17,6 +17,7 @@ import urllib.parse
 from typing import Any
 
 import httpx
+from test_intrabot_mail_search import ID_BRUIT, ID_INBOX, ID_NOTIF, FakeMailbox, mail
 
 import ms_graph_mcp  # noqa: F401  (enregistre les outils)
 from ms_graph_mcp import intrabot_mail as m
@@ -28,7 +29,6 @@ from ms_graph_mcp.allowlists import (
 )
 from ms_graph_mcp.tooling import get_registry
 from ms_graph_mcp.toolsets import filter_tool_names
-from test_intrabot_mail_search import ID_BRUIT, ID_INBOX, ID_NOTIF, FakeMailbox, mail
 
 CTX = {"access_token": "tok"}
 ID_DELETED = "AAMkADDeleted="
@@ -60,15 +60,22 @@ class MoveMailbox(FakeMailbox):
             self.calls.append(request)
             hit = re.fullmatch(r"/me/messages/([^/]+)/move", raw_path)
             if not hit:
-                return httpx.Response(405, json={"error": {"code": "MethodNotAllowed", "message": raw_path}})
+                return httpx.Response(
+                    405, json={"error": {"code": "MethodNotAllowed", "message": raw_path}}
+                )
             mid = urllib.parse.unquote(hit.group(1))
             if status := self.move_status.get(mid):
-                return httpx.Response(status, headers={"Retry-After": "3"},
-                                      json={"error": {"code": f"Error{status}", "message": "refusé"}})
+                return httpx.Response(
+                    status,
+                    headers={"Retry-After": "3"},
+                    json={"error": {"code": f"Error{status}", "message": "refusé"}},
+                )
             dest = self._folder(json.loads(request.content)["destinationId"])
             found = self._locate(mid)
             if dest is None or found is None:
-                return httpx.Response(404, json={"error": {"code": "ErrorItemNotFound", "message": "nope"}})
+                return httpx.Response(
+                    404, json={"error": {"code": "ErrorItemNotFound", "message": "nope"}}
+                )
             src, msg = found
             self.folders[src]["messages"].remove(msg)
             self.moves += 1
@@ -79,10 +86,15 @@ class MoveMailbox(FakeMailbox):
             self.calls.append(request)
             fid = self._folder(hit.group(1))
             if fid is None:
-                return httpx.Response(404, json={"error": {"code": "ErrorItemNotFound", "message": "nope"}})
+                return httpx.Response(
+                    404, json={"error": {"code": "ErrorItemNotFound", "message": "nope"}}
+                )
             if self.search_status:
-                return httpx.Response(self.search_status, headers={"Retry-After": "3"},
-                                      json={"error": {"code": "ErrorX", "message": "refusé"}})
+                return httpx.Response(
+                    self.search_status,
+                    headers={"Retry-After": "3"},
+                    json={"error": {"code": "ErrorX", "message": "refusé"}},
+                )
             return httpx.Response(200, json={"id": fid})
         return super().handler(request)
 
@@ -90,15 +102,25 @@ class MoveMailbox(FakeMailbox):
         return [c for c in self.calls if c.method == "POST"]
 
     def folder_of(self, subject: str) -> str:
-        return next(fid for fid, f in self.folders.items() for x in f["messages"] if x["subject"] == subject)
+        return next(
+            fid for fid, f in self.folders.items() for x in f["messages"] if x["subject"] == subject
+        )
 
 
 def mailbox(page_size: int = 2) -> MoveMailbox:
     """Boîte type : 7 dossiers de premier niveau (pages de 2), Notifications/Bruit, la corbeille
     (avec un sous-dossier « Vieux ») et trois messages A, B, C dans la boîte de réception."""
     box = MoveMailbox(page_size)
-    box.add(ID_INBOX, "Boîte de réception", well_known="inbox",
-            messages=(mail(MSG_A, "Alerte A", 7), mail(MSG_B, "Alerte B", 8), mail(MSG_C, "Alerte C", 9)))
+    box.add(
+        ID_INBOX,
+        "Boîte de réception",
+        well_known="inbox",
+        messages=(
+            mail(MSG_A, "Alerte A", 7),
+            mail(MSG_B, "Alerte B", 8),
+            mail(MSG_C, "Alerte C", 9),
+        ),
+    )
     box.add("AAMkADSent=", "Éléments envoyés", well_known="sentitems")
     box.add("AAMkADDrafts=", "Brouillons", well_known="drafts")
     box.add(ID_DELETED, "Éléments supprimés", well_known="deleteditems")
@@ -138,7 +160,9 @@ class MoveTest(unittest.TestCase):
         (r,) = res["results"]
         self.assertEqual((r["old_id"], r["ok"], r["subject"]), (MSG_A, True, "Alerte A"))
         self.assertTrue(r["new_id"])
-        self.assertNotEqual(r["new_id"], MSG_A)  # le vrai Graph donne un nouvel id au message déplacé
+        self.assertNotEqual(
+            r["new_id"], MSG_A
+        )  # le vrai Graph donne un nouvel id au message déplacé
         self.assertIn("new_id", res["note"])
         # Nom connu : aucun listing de dossiers, aucune lecture de la corbeille, un seul POST.
         self.assertEqual(box.paths(), [f"/me/messages/{quoted(MSG_A)}/move"])
@@ -153,11 +177,15 @@ class MoveTest(unittest.TestCase):
         self.assertEqual((res["moved"], res["failed"]), (3, 0))
         self.assertEqual(res["destination"], "Notifications/Bruit")
         self.assertEqual([r["old_id"] for r in res["results"]], [MSG_A, MSG_B, MSG_C])
-        self.assertEqual([r["subject"] for r in res["results"]], ["Alerte A", "Alerte B", "Alerte C"])
+        self.assertEqual(
+            [r["subject"] for r in res["results"]], ["Alerte A", "Alerte B", "Alerte C"]
+        )
         self.assertEqual(len({r["new_id"] for r in res["results"]}), 3)
         for post in box.posts():
             self.assertEqual(json.loads(post.content), {"destinationId": ID_BRUIT})
-        self.assertEqual({box.folder_of(s) for s in ("Alerte A", "Alerte B", "Alerte C")}, {ID_BRUIT})
+        self.assertEqual(
+            {box.folder_of(s) for s in ("Alerte A", "Alerte B", "Alerte C")}, {ID_BRUIT}
+        )
 
     def test_path_is_resolved_once_per_call(self) -> None:
         box = mailbox()
@@ -166,12 +194,18 @@ class MoveTest(unittest.TestCase):
         resolution = [p for p in paths if not p.endswith("/move")]
         # 7 dossiers de premier niveau en pages de 2 (4 appels), les enfants de Notifications,
         # l'id de la corbeille : 6 lectures, puis les 3 déplacements, sans autre lecture.
-        self.assertEqual(resolution, ["/me/mailFolders"] * 4 + [
-            f"/me/mailFolders/{quoted(ID_NOTIF)}/childFolders",
-            "/me/mailFolders/deleteditems",
-        ])
+        self.assertEqual(
+            resolution,
+            ["/me/mailFolders"] * 4
+            + [
+                f"/me/mailFolders/{quoted(ID_NOTIF)}/childFolders",
+                "/me/mailFolders/deleteditems",
+            ],
+        )
         self.assertEqual(paths[:6], resolution)
-        self.assertEqual(paths[6:], [f"/me/messages/{quoted(mid)}/move" for mid in (MSG_A, MSG_B, MSG_C)])
+        self.assertEqual(
+            paths[6:], [f"/me/messages/{quoted(mid)}/move" for mid in (MSG_A, MSG_B, MSG_C)]
+        )
 
     def test_message_ids_are_encoded_in_the_path(self) -> None:
         box = mailbox()
@@ -214,7 +248,12 @@ class DeletedItemsRefusedTest(unittest.TestCase):
         self.assertEqual(box.folder_of("Alerte A"), ID_INBOX)
 
     def test_refused_by_well_known_name(self) -> None:
-        for dest in ("deleteditems", " DeletedItems ", "recoverableitemsdeletions", "RecoverableItemsPurges"):
+        for dest in (
+            "deleteditems",
+            " DeletedItems ",
+            "recoverableitemsdeletions",
+            "RecoverableItemsPurges",
+        ):
             with self.subTest(dest=dest):
                 box = mailbox()
                 self.assertRefused(move([MSG_A], dest), box)
@@ -283,7 +322,9 @@ class PartialFailureTest(unittest.TestCase):
         self.assertEqual((res["moved"], res["failed"]), (2, 1))
         ok_a, gone, ok_c = res["results"]
         self.assertTrue(ok_a["ok"] and ok_c["ok"])
-        self.assertEqual((gone["old_id"], gone["ok"], gone["error"]), ("AAMkAGGone=", False, "NOT_FOUND"))
+        self.assertEqual(
+            (gone["old_id"], gone["ok"], gone["error"]), ("AAMkAGGone=", False, "NOT_FOUND")
+        )
         self.assertNotIn("new_id", gone)
         self.assertIn("change d'id", gone["message"])
         self.assertEqual(len(box.posts()), 3)
@@ -301,7 +342,9 @@ class PartialFailureTest(unittest.TestCase):
         res = move([MSG_A, MSG_B, MSG_C], "archive")
         self.assertEqual((res["moved"], res["failed"]), (2, 1))
         bad = res["results"][1]
-        self.assertEqual((bad["error"], bad["status_code"], bad["retryable"]), ("UPSTREAM_ERROR", 400, False))
+        self.assertEqual(
+            (bad["error"], bad["status_code"], bad["retryable"]), ("UPSTREAM_ERROR", 400, False)
+        )
         self.assertEqual(len(box.posts()), 3)
 
     def test_throttling_stops_the_batch(self) -> None:
@@ -311,7 +354,9 @@ class PartialFailureTest(unittest.TestCase):
         self.assertEqual((res["moved"], res["failed"]), (1, 2))
         a, b, c = res["results"]
         self.assertTrue(a["ok"])
-        self.assertEqual((b["error"], b["retryable"], b["retry_after_seconds"]), ("THROTTLED", True, 3.0))
+        self.assertEqual(
+            (b["error"], b["retryable"], b["retry_after_seconds"]), ("THROTTLED", True, 3.0)
+        )
         self.assertEqual((c["error"], c["retryable"], c["ok"]), ("NOT_ATTEMPTED", True, False))
         self.assertIn("3 s", c["message"])
         self.assertEqual(len(box.posts()), 2)  # C n'est pas tenté
@@ -357,7 +402,12 @@ class IdValidationTest(unittest.TestCase):
 
     def test_twenty_ids_are_accepted(self) -> None:
         box = mailbox()
-        res = call({"message_ids": [f"AAMkAG{i}=" for i in range(m.MAX_MOVE_MESSAGES)], "destination": "archive"})
+        res = call(
+            {
+                "message_ids": [f"AAMkAG{i}=" for i in range(m.MAX_MOVE_MESSAGES)],
+                "destination": "archive",
+            }
+        )
         self.assertEqual((res["failed"], res["error"]), (m.MAX_MOVE_MESSAGES, "NOTHING_MOVED"))
         self.assertEqual(len(box.posts()), m.MAX_MOVE_MESSAGES)
 
@@ -384,13 +434,21 @@ class RegistryTest(unittest.TestCase):
 
     def test_description_and_schema(self) -> None:
         spec = get_registry().get("mail_move")
-        for words in ("never deletes", "Deleted Items", "new_id", "'Parent/Child'", "Mail.ReadWrite"):
+        for words in (
+            "never deletes",
+            "Deleted Items",
+            "new_id",
+            "'Parent/Child'",
+            "Mail.ReadWrite",
+        ):
             self.assertIn(words, spec.description)
         self.assertNotIn("Atlas", spec.description)
         props = spec.parameters["properties"]
         self.assertEqual(set(props), {"message_ids", "destination"})
         self.assertEqual(props["message_ids"]["type"], "array")
-        self.assertEqual((props["message_ids"]["minItems"], props["message_ids"]["maxItems"]), (1, 20))
+        self.assertEqual(
+            (props["message_ids"]["minItems"], props["message_ids"]["maxItems"]), (1, 20)
+        )
         self.assertEqual(sorted(spec.parameters["required"]), ["destination", "message_ids"])
         self.assertNotIn("$ref", json.dumps(spec.parameters))
 

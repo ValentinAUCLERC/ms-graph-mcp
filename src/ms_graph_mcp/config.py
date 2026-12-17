@@ -253,7 +253,7 @@ class GraphMcpConfig(BaseSettings):
             tenant_id=self.tenant_id,
             client_id=self.client_id,
             jwks_url=f"https://login.microsoftonline.com/{self.tenant_id}/discovery/keys",
-            audience=f"{GRAPH_AUDIENCE},00000003-0000-0000-c000-000000000000",  # patched: Entra v1 GUID aud
+            audience=f"{GRAPH_AUDIENCE},00000003-0000-0000-c000-000000000000",  # fork: aud GUID des jetons Entra v1
             # Restrict to OBO tokens minted by our app (empty client_id → no azp
             # gate, e.g. an unconfigured standalone server).
             allowed_azp=self.client_id,

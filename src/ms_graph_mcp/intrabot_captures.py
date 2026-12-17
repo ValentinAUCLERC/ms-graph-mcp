@@ -54,8 +54,18 @@ REMOVED_MIN_BG = 0.6
 def _background(img: Image.Image) -> tuple[int, int, int] | None:
     """Couleur dominante du pourtour si elle est sombre (fond Teams), sinon None."""
     w, h = img.size
-    strips = [img.crop((0, 0, w, 2)), img.crop((0, h - 2, w, h)), img.crop((0, 0, 2, h)), img.crop((w - 2, 0, w, h))]
-    pixels = [tuple(raw[i : i + 3]) for s in strips for raw in (s.tobytes(),) for i in range(0, len(raw), 3)]
+    strips = [
+        img.crop((0, 0, w, 2)),
+        img.crop((0, h - 2, w, h)),
+        img.crop((0, 0, 2, h)),
+        img.crop((w - 2, 0, w, h)),
+    ]
+    pixels = [
+        tuple(raw[i : i + 3])
+        for s in strips
+        for raw in (s.tobytes(),)
+        for i in range(0, len(raw), 3)
+    ]
     bins = Counter((r // 16, g // 16, b // 16) for r, g, b in pixels)
     (key, count) = bins.most_common(1)[0]
     if count / len(pixels) < BG_MIN_BORDER_SHARE:
@@ -245,22 +255,35 @@ def ocr_words(img: Image.Image, timeout: float = 20.0, *, invert: bool = False) 
     try:
         proc = subprocess.run(
             [exe, "stdin", "stdout", "-l", OCR_LANGS, "--psm", OCR_PSM, "--oem", "1", "tsv"],
-            input=buf.getvalue(), capture_output=True, timeout=max(0.5, timeout), env=env, check=False,
+            input=buf.getvalue(),
+            capture_output=True,
+            timeout=max(0.5, timeout),
+            env=env,
+            check=False,
         )
     except subprocess.TimeoutExpired as exc:
         raise OcrError("temps dépassé") from exc
     if proc.returncode != 0:
-        raise OcrError(proc.stderr.decode("utf-8", "replace").strip()[-160:] or f"code {proc.returncode}")
+        raise OcrError(
+            proc.stderr.decode("utf-8", "replace").strip()[-160:] or f"code {proc.returncode}"
+        )
     words: list[Word] = []
     for row in proc.stdout.decode("utf-8", "replace").splitlines()[1:]:
         cols = row.split("\t")
         if len(cols) < 12 or cols[0] != "5" or not cols[11].strip():
             continue
         try:
-            words.append(Word(
-                cols[11].strip(), float(cols[10]), int(cols[6]), int(cols[7]), int(cols[8]), int(cols[9]),
-                (int(cols[2]), int(cols[3]), int(cols[4])),
-            ))
+            words.append(
+                Word(
+                    cols[11].strip(),
+                    float(cols[10]),
+                    int(cols[6]),
+                    int(cols[7]),
+                    int(cols[8]),
+                    int(cols[9]),
+                    (int(cols[2]), int(cols[3]), int(cols[4])),
+                )
+            )
         except ValueError:
             continue
     return words
@@ -268,7 +291,9 @@ def ocr_words(img: Image.Image, timeout: float = 20.0, *, invert: bool = False) 
 
 def fold(text: str) -> str:
     """Minuscules sans accents, ponctuation → espace : « Mes indisponibilités » → « mes indisponibilites »."""
-    folded = "".join(c for c in unicodedata.normalize("NFKD", text.casefold()) if not unicodedata.combining(c))
+    folded = "".join(
+        c for c in unicodedata.normalize("NFKD", text.casefold()) if not unicodedata.combining(c)
+    )
     return " ".join(re.split(r"[^0-9a-z]+", folded)).strip()
 
 
@@ -354,8 +379,12 @@ def _candidates(words: list[Word], target: str) -> list[Match]:
                 else:
                     score = max(_ratio(want, got), _ratio(want_tight, got_tight))
                 boxes = [p[0].box for p in part]
-                box = (min(b[0] for b in boxes), min(b[1] for b in boxes),
-                       max(b[2] for b in boxes), max(b[3] for b in boxes))
+                box = (
+                    min(b[0] for b in boxes),
+                    min(b[1] for b in boxes),
+                    max(b[2] for b in boxes),
+                    max(b[3] for b in boxes),
+                )
                 out.append(Match(" ".join(p[0].text for p in part), box, score))
     return out
 
@@ -370,7 +399,9 @@ def _inside(box: tuple[int, int, int, int], area: tuple[int, int, int, int]) -> 
 
 
 def find_text(
-    words: list[Word], target: str, within: tuple[int, int, int, int] | None = None,
+    words: list[Word],
+    target: str,
+    within: tuple[int, int, int, int] | None = None,
 ) -> tuple[Match | None, int, list[str]]:
     """(meilleure occurrence, nombre d'occurrences, textes proches si introuvable).
 
@@ -398,7 +429,9 @@ def find_text(
         if cand.score < 0.5 or len(near) >= 3:
             break
         folded = fold(cand.text)
-        if not any(folded in fold(n) or fold(n) in folded for n in near):  # pas « la demande » après « Valider la demande »
+        if not any(
+            folded in fold(n) or fold(n) in folded for n in near
+        ):  # pas « la demande » après « Valider la demande »
             near.append(cand.text)
     return None, 0, near
 
@@ -419,11 +452,18 @@ def _font(size: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
         return ImageFont.load_default()
 
 
-def highlight_box(box: tuple[int, int, int, int], size: tuple[int, int], scale: float) -> tuple[int, int, int, int]:
+def highlight_box(
+    box: tuple[int, int, int, int], size: tuple[int, int], scale: float
+) -> tuple[int, int, int, int]:
     """Cadre autour d'un texte (marge comprise, au moins 40 % de la hauteur du texte), borné à l'image."""
     margin = max(3, round(HIGHLIGHT_MARGIN * scale), round(0.4 * (box[3] - box[1])))
     w, h = size
-    return (max(0, box[0] - margin), max(0, box[1] - margin), min(w - 1, box[2] + margin), min(h - 1, box[3] + margin))
+    return (
+        max(0, box[0] - margin),
+        max(0, box[1] - margin),
+        min(w - 1, box[2] + margin),
+        min(h - 1, box[3] + margin),
+    )
 
 
 def badge_center(rect: tuple[int, int, int, int], size: tuple[int, int], r: int) -> tuple[int, int]:
@@ -443,7 +483,9 @@ def badge_center(rect: tuple[int, int, int, int], size: tuple[int, int], r: int)
 
 
 def draw_highlights(
-    img: Image.Image, boxes: list[tuple[int, tuple[int, int, int, int]]], scale: float = 1.0,
+    img: Image.Image,
+    boxes: list[tuple[int, tuple[int, int, int, int]]],
+    scale: float = 1.0,
     numbered: bool | None = None,
 ) -> Image.Image:
     """Dessine un cadre rouge arrondi par texte ; pastille numérotée s'il y en a plusieurs.
@@ -463,7 +505,12 @@ def draw_highlights(
         font = _font(max(10, round(20 * scale)))
         for num, rect in frames:
             cx, cy = badge_center(rect, out.size, r)
-            draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=HIGHLIGHT_COLOR, outline=(255, 255, 255), width=max(1, width // 2))
+            draw.ellipse(
+                (cx - r, cy - r, cx + r, cy + r),
+                fill=HIGHLIGHT_COLOR,
+                outline=(255, 255, 255),
+                width=max(1, width // 2),
+            )
             try:
                 draw.text((cx, cy), str(num), fill=(255, 255, 255), font=font, anchor="mm")
             except ValueError:  # police bitmap sans ancrage
@@ -474,4 +521,9 @@ def draw_highlights(
 def crop_box(size: tuple[int, int], crop: list[int] | tuple[int, ...]) -> tuple[int, int, int, int]:
     """[x0, y0, x1, y1] en millièmes de l'image → pixels."""
     w, h = size
-    return (round(w * crop[0] / 1000), round(h * crop[1] / 1000), round(w * crop[2] / 1000), round(h * crop[3] / 1000))
+    return (
+        round(w * crop[0] / 1000),
+        round(h * crop[1] / 1000),
+        round(w * crop[2] / 1000),
+        round(h * crop[3] / 1000),
+    )
