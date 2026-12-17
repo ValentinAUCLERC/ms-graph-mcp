@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from ms_graph_mcp.client import graph_get, graph_post
 from ms_graph_mcp.errors import graph_error_response, invalid_arguments
-from ms_graph_mcp.odata import validate_graph_id
+from ms_graph_mcp.odata import validate_chat_id  # patched: intrabot chat ids
 from ms_graph_mcp.tooling import READ_ONLY, WRITE_SEND, tool
 
 _CHAT_SELECT = "id,topic,chatType,createdDateTime,lastUpdatedDateTime,webUrl"
@@ -115,7 +115,7 @@ async def chat_list(params: ListChatsInput, context: dict) -> list[dict] | dict:
 )
 async def chat_list_messages(params: ChatMessagesInput, context: dict) -> list[dict] | dict:
     token = context["access_token"]
-    chat_id = validate_graph_id(params.chat_id, "chat_id")
+    chat_id = validate_chat_id(params.chat_id)
     try:
         data = await graph_get(
             token,
@@ -141,7 +141,7 @@ async def chat_list_messages(params: ChatMessagesInput, context: dict) -> list[d
 )
 async def chat_send_message(params: SendChatMessageInput, context: dict) -> dict:
     token = context["access_token"]
-    chat_id = validate_graph_id(params.chat_id, "chat_id")
+    chat_id = validate_chat_id(params.chat_id)
     if not params.message_html.strip():
         return invalid_arguments("Message content cannot be empty.")
     try:
@@ -170,7 +170,7 @@ async def chat_send_message(params: SendChatMessageInput, context: dict) -> dict
 )
 async def chat_list_members(params: ChatMembersInput, context: dict) -> list[dict] | dict:
     token = context["access_token"]
-    chat_id = validate_graph_id(params.chat_id, "chat_id")
+    chat_id = validate_chat_id(params.chat_id)
     try:
         data = await graph_get(token, f"/chats/{chat_id}/members")
     except httpx.HTTPStatusError as exc:
