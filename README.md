@@ -1,13 +1,27 @@
-# ms-graph-mcp
+# ms-graph-mcp (fork)
 
-<!-- mcp-name: io.github.nitin27may/ms-graph-mcp -->
+[![CI](https://github.com/ValentinAUCLERC/ms-graph-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/ValentinAUCLERC/ms-graph-mcp/actions/workflows/ci.yml)
+[![Container](https://img.shields.io/badge/ghcr.io-valentinauclerc%2Fms--graph--mcp-blue)](https://github.com/ValentinAUCLERC/ms-graph-mcp/pkgs/container/ms-graph-mcp)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[![PyPI](https://img.shields.io/pypi/v/ms-graph-mcp)](https://pypi.org/project/ms-graph-mcp/)
-[![CI](https://github.com/nitin27may/ms-graph-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/nitin27may/ms-graph-mcp/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](https://pypi.org/project/ms-graph-mcp/)
-[![Container](https://img.shields.io/badge/ghcr.io-ms--graph--mcp-blue)](https://github.com/nitin27may/ms-graph-mcp/pkgs/container/ms-graph-mcp)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/nitin27may/ms-graph-mcp/blob/main/LICENSE)
-[![MCP](https://img.shields.io/badge/MCP-server-orange)](https://modelcontextprotocol.io)
+> **Fork maintenu de [nitin27may/ms-graph-mcp](https://github.com/nitin27may/ms-graph-mcp)**, parti
+> de la 0.3.0. Il porte les correctifs et les outils dont [Intrabot](https://github.com/Intrapole)
+> (le chat IA interne d'Intrapole) a besoin : ids de chat Teams, recherche et lecture de fichiers
+> SharePoint, transcriptions et enregistrements Teams en délégué, recherche et rangement des mails,
+> auth Entra v1. Il n'attend pas l'amont, et ne publie pas sur PyPI (le nom `ms-graph-mcp` y
+> appartient au projet d'origine) : il se consomme par l'image
+> `ghcr.io/valentinauclerc/ms-graph-mcp:<version>`, épinglée par digest.
+>
+> - Ce qui diffère de l'amont : [CHANGELOG.md](CHANGELOG.md), et `grep -rn "fork" src/` pour chaque
+>   ligne modifiée dans un module amont. Les modules `intrabot_*.py` sont propres au fork.
+> - Publier : version dans `pyproject.toml` + entrée de changelog, puis
+>   `git tag vX.Y.Z && git push origin vX.Y.Z` (image GHCR + release GitHub). Le digest à épingler
+>   est dans le résumé du job `ghcr`.
+>
+> Le reste de ce README est celui de l'amont : les commandes `uvx`/`pip` qu'il donne installent le
+> paquet PyPI d'origine, pas ce fork.
+
+---
 
 A [Model Context Protocol](https://modelcontextprotocol.io) server for **Microsoft Graph** — 85
 tools across mail, calendar, meetings (including transcripts), Teams chat, files, SharePoint,

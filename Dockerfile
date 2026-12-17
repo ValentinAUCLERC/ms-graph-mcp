@@ -61,6 +61,14 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 
+# fork: lecture du texte des captures d'un guide (intrabot_captures.py). tesseract est
+# appelé en sous-processus ; modèles français et anglais (≈ +93 Mo décompressés). Sans
+# lui, meetings_get_recording rend les images sans texte lu ni cadres.
+# hadolint ignore=DL3008
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/*
+
 # Non-root, and owning nothing it runs. A compromised process cannot rewrite its
 # own code because the venv belongs to root and is only readable here.
 RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin app

@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Check [docs/graph-coverage.md](https://github.com/nitin27may/ms-graph-mcp/blob/main/docs/graph-coverage.md)
+        Check [docs/graph-coverage.md](https://github.com/ValentinAUCLERC/ms-graph-mcp/blob/main/docs/graph-coverage.md)
         first — the gap may already be catalogued.
 
   - type: input

@@ -1,12 +1,13 @@
 [project]
 name = "ms-graph-mcp"
-version = "0.3.0"
+version = "0.3.1"
 description = "Microsoft Graph MCP server — 89 tools across mail, calendar, meetings, Teams chat, files, search, people, directory, tasks and OneNote, over stdio or Streamable HTTP."
 requires-python = ">=3.12"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Nitin Singh", email = "nitin27may@gmail.com" }]
+maintainers = [{ name = "Valentin AUCLERC", email = "valentin.auclerc@gmail.com" }]
 keywords = ["mcp", "model-context-protocol", "microsoft-graph", "microsoft-365", "entra", "azure"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -50,9 +51,10 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/nitin27may/ms-graph-mcp"
-Repository = "https://github.com/nitin27may/ms-graph-mcp"
-Issues = "https://github.com/nitin27may/ms-graph-mcp/issues"
+Homepage = "https://github.com/ValentinAUCLERC/ms-graph-mcp"
+Repository = "https://github.com/ValentinAUCLERC/ms-graph-mcp"
+Issues = "https://github.com/ValentinAUCLERC/ms-graph-mcp/issues"
+Upstream = "https://github.com/nitin27may/ms-graph-mcp"
 
 [project.scripts]
 ms-graph-mcp = "ms_graph_mcp.stdio:main"        # stdio transport (Claude Desktop, Claude Code, …)

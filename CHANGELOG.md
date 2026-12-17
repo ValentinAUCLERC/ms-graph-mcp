@@ -8,6 +8,47 @@ change between minor versions; breaking changes are called out explicitly.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-17
+
+Première version du fork [ValentinAUCLERC/ms-graph-mcp](https://github.com/ValentinAUCLERC/ms-graph-mcp).
+Elle reprend en vrais commits les correctifs et les outils qu'Intrabot (Intrapole) appliquait par
+scripts de patch sur l'image amont 0.3.0. Le code est celui de l'image d'Intrabot en production,
+vérifié fichier par fichier ; seuls changent le formatage, les commentaires, l'ordre des imports
+du fork dans `__init__.py` et la mention « Requires … » ajoutée à sept descriptions.
+
+### Added
+
+- `files_resolve_url` (lien SharePoint/OneDrive/Loop collé → élément, et contenu d'un dossier) et
+  `files_list_folder`.
+- `meetings_get_recording` : affiche et vignettes d'un enregistrement Teams lues par plages HTTP
+  (PyAV), captures recadrées avec texte lu (tesseract) et cadres sur les libellés demandés.
+- `mail_move` (outil d'écriture) : range 1 à 20 messages dans un dossier Outlook, nom connu ou
+  chemin `Parent/Enfant`, refuse les Éléments supprimés.
+
+### Changed
+
+- `files_search` cherche dans tout SharePoint via `/search/query` (l'amont ne voyait que le
+  OneDrive de l'utilisateur) ; `files_get_content` extrait Word/PowerPoint/Excel et pagine
+  (`offset` / `next_offset`) au lieu de tronquer.
+- `meetings_list_with_transcripts` et `meetings_get_transcript` réécrits pour les jetons délégués
+  (le repli `getAllTranscripts` amont est réservé aux applications) : transcription compacte et
+  paginée, lien Teams ou lien de récap accepté. `meetings_get_from_join_url`,
+  `meetings_list_transcripts` et `meetings_get_transcript_by_event` sortent de la liste en lecture.
+- `mail_search` accepte n'importe quel dossier, nom affiché ou chemin `Parent/Enfant`.
+- Résultats sérialisés en UTF-8 (`ensure_ascii=False`). Une clé `_images` dans un résultat part en
+  blocs MCP `image`, avec `annotations.audience`.
+- Auth HTTP : audience GUID des jetons Graph Entra v1 acceptée, plusieurs URL JWKS essayées, repli
+  `GET /me` quand la signature locale échoue (`GRAPH_MCP_GRAPH_PROBE_VALIDATE`, actif par défaut).
+- Image : tesseract (français, anglais) ; dépendances `av` et `pillow`.
+- Publication : image `ghcr.io/valentinauclerc/ms-graph-mcp` (amd64) et release GitHub, plus de
+  PyPI (le nom y appartient au projet amont). `server.json` (registre MCP amont) retiré.
+
+### Fixed
+
+- `chat_list_messages`, `chat_list_members` et `chat_send_message` acceptent les vrais ids de chat
+  Teams (`19:…@thread.v2`), refusés à 100 % par `validate_graph_id` (amont #71).
+- `mail_get_thread` et `mail_list_flagged` ne finissent plus en `400 InefficientFilter` (amont #71).
+
 ## [0.3.0] - 2026-08-20
 
 ### Added
@@ -231,7 +272,8 @@ Initial extraction from the agent platform this server was built for.
   `Retry-After`, and a host allowlist on caller-supplied URLs.
 - Meeting transcript and attendance-report retrieval.
 
-[Unreleased]: https://github.com/nitin27may/ms-graph-mcp/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/ValentinAUCLERC/ms-graph-mcp/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/ValentinAUCLERC/ms-graph-mcp/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/nitin27may/ms-graph-mcp/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/nitin27may/ms-graph-mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/nitin27may/ms-graph-mcp/releases/tag/v0.1.0

@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Do **not** report security vulnerabilities here — see
-        [SECURITY.md](https://github.com/nitin27may/ms-graph-mcp/blob/main/SECURITY.md).
+        [SECURITY.md](https://github.com/ValentinAUCLERC/ms-graph-mcp/blob/main/SECURITY.md).
 
         Never paste an access token, client secret, or shared secret into this form.
         Redact the `Authorization` header from any log you attach.
