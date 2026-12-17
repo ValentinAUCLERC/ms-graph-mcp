@@ -30,7 +30,8 @@ async def test_permission_failure_is_reported_not_disguised_as_no_results():
 
     assert isinstance(result, dict), "a failure must not look like an empty result list"
     assert result["error"] == "SCOPE_DENIED"
-    assert result["scope"] == "Chat.Read"
+    # fork: la recherche de messages exige les deux (texte du 403 de Graph).
+    assert result["scope"] == "Chat.Read and ChannelMessage.Read.All"
     assert result["retryable"] is False
 
 
@@ -57,14 +58,16 @@ async def test_hits_are_flattened_out_of_the_search_envelope():
                 "hitsContainers": [
                     {
                         "hits": [
+                            # fork: forme réelle d'un hit chatMessage (summary à côté de
+                            # resource, auteur dans from.emailAddress, lien webLink).
                             {
+                                "summary": "the <c0>claims</c0> deck is ready",
                                 "resource": {
                                     "id": "m1",
-                                    "body": {"content": "the claims deck is ready"},
-                                    "from": {"user": {"displayName": "Priya"}},
+                                    "from": {"emailAddress": {"name": "Priya"}},
                                     "createdDateTime": "2026-08-01T10:00:00Z",
-                                    "webUrl": "https://teams/m1",
-                                }
+                                    "webLink": "https://teams/m1",
+                                },
                             }
                         ]
                     }
@@ -77,7 +80,7 @@ async def test_hits_are_flattened_out_of_the_search_envelope():
 
     assert len(result) == 1
     assert result[0]["from"] == "Priya"
-    assert "claims deck" in result[0]["body"]
+    assert "claims deck" in result[0]["excerpt"]
 
 
 async def test_search_goes_through_the_shared_client():
