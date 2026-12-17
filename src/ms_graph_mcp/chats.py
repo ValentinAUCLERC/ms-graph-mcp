@@ -18,6 +18,11 @@ from pydantic import BaseModel, Field
 from ms_graph_mcp.client import graph_get, graph_post
 from ms_graph_mcp.errors import graph_error_response, invalid_arguments
 from ms_graph_mcp.odata import validate_chat_id  # fork: ids de chat Teams
+from ms_graph_mcp.teams import (  # fork: bots, cartes, HTML
+    is_readable_message,
+    message_author,
+    message_text,
+)
 from ms_graph_mcp.tooling import READ_ONLY, WRITE_SEND, tool
 
 _CHAT_SELECT = "id,topic,chatType,createdDateTime,lastUpdatedDateTime,webUrl"
@@ -60,13 +65,19 @@ def _chat_label(c: dict) -> str:
 
 
 def _slim_message(m: dict) -> dict:
-    return {
+    # fork: corps rendu en texte (HTML Teams, cartes des bots) et auteur bot reconnu ;
+    # avant, un message Workflows arrivait sans auteur avec « <attachment id=…> » pour corps.
+    name, kind = message_author(m)
+    slim = {
         "id": m.get("id", ""),
-        "from": ((m.get("from") or {}).get("user") or {}).get("displayName", ""),
-        "body": (m.get("body") or {}).get("content", "")[:2000],
+        "from": name,
+        "body": message_text(m),
         "created_at": m.get("createdDateTime", ""),
         "web_url": m.get("webUrl", ""),
     }
+    if kind == "bot":
+        slim["from_type"] = "bot"
+    return slim
 
 
 @tool(
@@ -125,8 +136,11 @@ async def chat_list_messages(params: ChatMessagesInput, context: dict) -> list[d
     except httpx.HTTPStatusError as exc:
         return graph_error_response(exc, scope="Chat.Read", tool="chat_list_messages")
     # System messages (joins, renames) carry no body and are noise to a model.
+    # fork: un message réduit à une carte (bot) reste, même si son corps est vide.
     return [
-        _slim_message(m) for m in (data.get("value") or []) if (m.get("body") or {}).get("content")
+        _slim_message(m)
+        for m in (data.get("value") or [])
+        if is_readable_message(m) and ((m.get("body") or {}).get("content") or m.get("attachments"))
     ]
 
 

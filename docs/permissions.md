@@ -50,12 +50,12 @@ carries only what was originally granted.
 | `calendar_list_upcoming_events` | `Calendars.Read` | List the signed-in user's upcoming calendar events for the next N days, soonest first. |
 | **chat** | | |
 | `chat_list` | `Chat.Read` | List the signed-in user's Microsoft Teams chats — the 1:1 and group conversations, not team channels. |
-| `chat_list_channel_messages` | `ChannelMessage.Read.All` | Read the most recent messages in one Teams channel, newest first, given a team id and channel id from chat_list_teams and chat_list_channels. |
+| `chat_list_channel_messages` | `ChannelMessage.Read.All` | Read the most recent messages in one Teams channel, newest first, given a team id and channel id (from chat_search_messages, or chat_list_teams and chat_list_channels). |
 | `chat_list_channels` | `Channel.ReadBasic.All` | List the channels in one Microsoft Teams team, with id, name and description. |
 | `chat_list_members` | `Chat.Read` | List who is in a Teams chat, with display name and email, given a chat id from chat_list. |
 | `chat_list_messages` | `Chat.Read` | Read recent messages from one Teams chat, newest first, given a chat id from chat_list. |
 | `chat_list_teams` | `Team.ReadBasic.All` | List the Microsoft Teams the signed-in user is a member of, with id, name and description. |
-| `chat_search_messages` | `Chat.Read` | Search Microsoft Teams messages the signed-in user can see, across every team and chat, by keyword. |
+| `chat_search_messages` | `Chat.Read`, `ChannelMessage.Read.All` | Search Microsoft Teams messages the signed-in user can see, chats and channels, by keyword. |
 | **directory** | | |
 | `directory_get_group` | `Group.Read.All` | Get one Entra ID group's details by id: display name, description, type, email address, visibility and creation date. |
 | `directory_get_user` | `User.Read.All` | Get one tenant user's full directory profile by email or UPN, including their manager. |
