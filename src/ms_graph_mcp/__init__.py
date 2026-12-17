@@ -39,6 +39,8 @@ from ms_graph_mcp import (  # noqa: E402  (after config so submodules see get_co
 )
 from ms_graph_mcp.config import GraphMcpConfig, get_config, reset_config, set_config
 from ms_graph_mcp import intrabot_files  # noqa: E402,F401  # patched: intrabot files tools
+from ms_graph_mcp import intrabot_meetings  # noqa: E402,F401  # patched: intrabot meetings tools
+from ms_graph_mcp import intrabot_recordings  # noqa: E402,F401
 
 __all__ = [
     # config seam

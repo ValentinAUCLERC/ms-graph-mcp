@@ -69,12 +69,10 @@ READ_TOOL_NAMES: tuple[str, ...] = (
     "mail_list_flagged",
     "mail_get_thread",
     # meetings
-    "meetings_get_transcript",
+    "meetings_get_transcript",  # patched: intrabot meetings tools
     "meetings_list_past",
-    "meetings_get_from_join_url",
-    "meetings_list_transcripts",
     "meetings_list_with_transcripts",
-    "meetings_get_transcript_by_event",
+    "meetings_get_recording",
     "meetings_get_attendance_report",
     # files
     "files_search",
